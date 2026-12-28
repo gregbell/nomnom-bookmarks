@@ -63,12 +63,14 @@ Accounts, servers, following people, comments, page archives, browser history, f
 
 Browser extension, tag rename across all links, tag bundles, longer notes in `notes/<id>.md`, a web version.
 
-## Open questions for Greg
+## Decided
 
-1. Is the app's source public? Suggested: yes. The audience will want to read it, and GitHub's Mac build machines are free for public repos.
-2. License? Suggested: MIT.
-3. App ID? Suggested: `app.nomnombookmarks`, after buying nomnombookmarks.app. It is painful to change once the app is in a store.
-4. Are new users' bookmark repos private or public by default? Suggested: private, with the choice shown on GitHub's own form.
+Greg, December 28, 2026:
+
+1. The app's source is public: https://github.com/gregbell/nomnom-bookmarks
+2. License: MIT.
+3. App ID: `io.github.gregbell.nomnom` on every platform. It needs no domain, and Flathub requires at least three parts.
+4. New users' bookmark repos are private by default, with the choice shown on GitHub's own form.
 
 ## Name
 

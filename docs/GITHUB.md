@@ -8,9 +8,9 @@ Facts below were checked against GitHub's docs in December 2026, unless marked *
 
 This link opens GitHub's form mostly filled in:
 
-https://github.com/settings/apps/new?name=NomNom%20Bookmarks&description=Keeps%20your%20bookmarks%20in%20a%20GitHub%20repo%20you%20own.&url=https://nomnombookmarks.app&callback_urls[]=http://127.0.0.1:47823/callback&callback_urls[]=nomnom://auth&public=true&webhook_active=false&contents=write
+https://github.com/settings/apps/new?name=NomNom%20Bookmarks&description=Keeps%20your%20bookmarks%20in%20a%20GitHub%20repo%20you%20own.&url=https://github.com/gregbell/nomnom-bookmarks&callback_urls[]=http://127.0.0.1:47823/callback&callback_urls[]=nomnom://auth&public=true&webhook_active=false&contents=write
 
-1. Set the homepage to a page that exists, such as the source repo, if the domain is not bought yet.
+1. The homepage is the source repo. Change it if nomnombookmarks.app is bought.
 2. Check that Repository permissions shows **Contents: Read and write**, and nothing else beyond the required Metadata: Read.
 3. Leave token expiry on. Tick **Enable Device Flow**.
 4. After creating it, note the client ID and generate a client secret. No private key is needed.

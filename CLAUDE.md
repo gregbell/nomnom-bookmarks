@@ -27,6 +27,7 @@ The look is in `design/screens/*.png` and, live, in `design/prototype/phone.html
 ## Code
 
 - Put format, merge, sync and GitHub code in plain Dart with no Flutter imports, so it can be tested without a device. UI goes on top.
+- Nix manages all dependencies: `flake.nix` for tools, `pubspec.lock` for Dart packages. Run things inside `nix develop`. Only Xcode and the Windows build are outside it.
 - Prefer a few well-kept packages. Say why when you add one.
 - Merge rules and the file format get thorough unit tests. Write those first.
 - Before saying a milestone is done, run `dart format`, `flutter analyze` and `flutter test`, and run the app.

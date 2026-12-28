@@ -2,7 +2,7 @@
 
 One milestone at a time. Stop at the end of each, show Greg what works, and wait for him.
 
-As of late December 2026 the latest stable Flutter is 3.50.4 (Dart 3.14.4). In 3.50 the Material and Cupertino libraries bundled with Flutter were deprecated in favor of the separate `material_ui` and `cupertino_ui` packages, so many tutorials and older packages are out of date. Check the current migration notes first.
+As of late December 2026 the latest stable Flutter is 3.50.4 (Dart 3.14.4). The project uses what Nix has, 3.50.3 (Dart 3.14.3). In 3.50 the Material and Cupertino libraries bundled with Flutter were deprecated in favor of the separate `material_ui` and `cupertino_ui` packages, so many tutorials and older packages are out of date. Check the current migration notes first.
 
 ## 1. Skeleton and risky bits
 
@@ -42,8 +42,7 @@ Packaging, signing where it is worth it, releases on GitHub. Linux as AppImage o
 
 ## What only Greg can do
 
-- Answer the open questions in `docs/SPEC.md`
-- Create the source repo and the `nomnom-template` repo from `template-repo/` (mark it as a template)
-- Register the GitHub App, before milestone 3
-- Buy nomnombookmarks.app
+- Create the `nomnom-template` repo from `template-repo/` (mark it as a template)
+- Register the GitHub App, to finish the sign-in test from milestone 1 (`spike/signin/README.md`)
+- Buy nomnombookmarks.app, only if `nomnom://auth` fails the sign-in test and phones need an `https` link instead
 - Apple account, before milestone 5
