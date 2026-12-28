@@ -2,10 +2,31 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <string>
+
 #include "app_links/app_links_plugin_c_api.h"
 
 #include "flutter_window.h"
 #include "utils.h"
+
+// Makes nomnom:// links open this program, for this user only. Done at every start,
+// because there is no installer and the folder can move.
+static void RegisterLinks() {
+  wchar_t path[MAX_PATH];
+  DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
+  if (length == 0 || length == MAX_PATH) {
+    return;
+  }
+  auto set = [](const wchar_t *key, const wchar_t *name,
+                const std::wstring &value) {
+    ::RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_SZ, value.c_str(),
+                      static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+  };
+  set(L"Software\\Classes\\nomnom", nullptr, L"URL:NomNom Bookmarks");
+  set(L"Software\\Classes\\nomnom", L"URL Protocol", L"");
+  set(L"Software\\Classes\\nomnom\\shell\\open\\command", nullptr,
+      L"\"" + std::wstring(path) + L"\" \"%1\"");
+}
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -13,6 +34,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (SendAppLinkToInstance()) {
     return EXIT_SUCCESS;
   }
+  RegisterLinks();
 
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
