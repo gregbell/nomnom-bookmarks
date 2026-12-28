@@ -13,6 +13,19 @@ dependencies:
     path: packages/core
   # Material widgets. Since Flutter 3.50 they live in this package, not in the SDK.
   material_ui: ^1.1.0
+  # nomnom:// links: the bookmarklet, and coming back from GitHub.
+  app_links: ^7.2.2
+  # Opens links in the system browser.
+  url_launcher: ^6.3.3
+  # Picks the bookmarks file to import.
+  file_selector: ^1.1.0
+  # Where phones and Mac keep an app's files.
+  path_provider: ^2.1.7
+  # The keychain on phones, Mac and Windows. Linux has its own code in the core.
+  flutter_secure_storage: ^11.2.0
+  # Draws the icons from the design without a whole SVG library.
+  path_parsing: ^1.1.0
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
