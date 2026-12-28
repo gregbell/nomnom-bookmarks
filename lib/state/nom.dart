@@ -172,9 +172,12 @@ class Nom extends ChangeNotifier {
   /// How many of the shown links have each tag.
   Map<String, int> shownTags = const {};
 
-  /// A new device, still getting the links from GitHub.
+  /// A new device, still getting the links from GitHub, or about to.
   bool get fetchingFirst =>
-      all.isEmpty && lastSync == null && sync == SyncState.syncing;
+      repo != null &&
+      all.isEmpty &&
+      lastSync == null &&
+      (sync == SyncState.off || sync == SyncState.syncing);
 
   int get damagedCount => _saved.damagedCount;
 
@@ -407,9 +410,9 @@ class Nom extends ChangeNotifier {
       // Null means the nomnom command is syncing at this moment.
       if (links == null) retry = const Duration(seconds: 3);
       _failures = 0;
+      await _show(links ?? await folder.load());
       sync = SyncState.idle;
       if (links != null) lastSync = now;
-      await _show(links ?? await folder.load());
       unawaited(_findTitles());
     } on Exception catch (error) {
       problem = '$error';

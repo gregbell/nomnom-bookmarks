@@ -29,7 +29,14 @@ void main() {
       await app.tap(find.text('Continue with GitHub'));
       expect(find.text('Finish in your browser'), findsOneWidget);
       expect(app.opened.single.path, '/login/oauth/authorize');
+      // Links are on their way, so nothing may say that there are none.
+      var saidNone = false;
+      app.nom.addListener(() {
+        final nom = app.nom;
+        saidNone |= nom.repo != null && nom.all.isEmpty && !nom.fetchingFirst;
+      });
       await app.signInOnGitHub();
+      expect(saidNone, isFalse);
       expect(find.text('JSON Lines'), findsOneWidget);
       expect(app.nom.repo, 'greg/bookmarks');
     });
