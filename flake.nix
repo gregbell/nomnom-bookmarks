@@ -47,7 +47,10 @@
       androidSdk =
         pkgs:
         (pkgs.androidenv.composeAndroidPackages {
-          platformVersions = [ "36" ];
+          platformVersions = [
+            "35" # path_provider, through its jni package
+            "36"
+          ];
           buildToolsVersions = [ "36.0.0" ];
           includeNDK = true;
           ndkVersions = [ "28.2.13676358" ];
