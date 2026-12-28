@@ -1,0 +1,8 @@
+#!/bin/sh
+# What an AppImage starts. Without arguments, or with a nomnom:// link, it is the
+# app. Anything else goes to the `nomnom` command: ./NomNom.AppImage save <address>
+here=$(dirname "$(readlink -f "$0")")
+case "${1:-}" in
+  "" | nomnom:*) exec "$here/nomnom/nomnom-app" "$@" ;;
+  *) exec "$here/nomnom/nomnom" "$@" ;;
+esac

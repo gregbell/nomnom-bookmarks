@@ -51,6 +51,17 @@ jobs:
           --command ./tool/test-keyring.sh
       - name: Linux app
         run: nix build --print-build-logs
+      - name: AppImage, on systems without Nix
+        run: |
+          nix build .#appimage --print-build-logs --out-link NomNom-x86_64.AppImage
+          ./tool/test-appimage.sh NomNom-x86_64.AppImage build/appimage debian:13 ubuntu:24.04
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux
+          path: |
+            NomNom-x86_64.AppImage
+            build/appimage
       - name: Android app
         run: nix develop --command flutter build apk --release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

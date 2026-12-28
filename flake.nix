@@ -117,7 +117,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           id = "io.github.gregbell.nomnom";
         in
-        {
+        rec {
           default = (flutterFor pkgs).buildFlutterApplication {
             pname = "nomnom";
             version = "0.1.0";
@@ -151,6 +151,43 @@
               platforms = lib.platforms.linux;
             };
           };
+
+          # One file for other distributions: the same programs, but with the
+          # system's own GTK instead of the one from Nix. See docs/notes/milestone-6.md.
+          appimage =
+            pkgs.runCommand "NomNom-x86_64.AppImage"
+              {
+                nativeBuildInputs = [
+                  pkgs.patchelf
+                  pkgs.squashfsTools
+                ];
+                runtime = pkgs.fetchurl {
+                  url = "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64";
+                  hash = "sha256-L8qLRDySUQ8Ug6iD9gBhrQm0a5eLJjHIB82HOkfsJg0=";
+                };
+              }
+              ''
+                cp -r --no-preserve=ownership ${default}/app AppDir
+                chmod -R u+w AppDir
+                cp ${default}/bin/.nomnom-wrapped AppDir/nomnom/nomnom
+                cp ${./linux/packaging}/{AppRun,${id}.desktop,${id}.svg} AppDir/
+                ln -s nomnom/data/flutter_assets/assets/icon/icon-rounded-1024.png AppDir/.DirIcon
+
+                loader=/lib64/ld-linux-x86-64.so.2
+                patchelf --set-interpreter $loader --set-rpath '$ORIGIN/lib' AppDir/nomnom/nomnom-app
+                patchelf --set-rpath '$ORIGIN' AppDir/nomnom/lib/*.so
+                # patchelf would move the compiled Dart code at the end of this one.
+                # Writing over the longer path keeps everything where it is.
+                chmod u+w AppDir/nomnom/nomnom
+                LOADER=$loader ${pkgs.perl}/bin/perl -0777 -pi -e '
+                  s{(/nix/store/[^\0]+/ld-linux-x86-64\.so\.2)}
+                   {$ENV{LOADER} . "\0" x (length($1) - length($ENV{LOADER}))}e or die
+                ' AppDir/nomnom/nomnom
+
+                mksquashfs AppDir files -root-owned -noappend -comp zstd -quiet
+                cat $runtime files >$out
+                chmod +x $out
+              '';
         }
       );
 
