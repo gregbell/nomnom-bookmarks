@@ -44,18 +44,30 @@ Writing rules, so diffs stay small and two devices produce identical bytes:
 
 Three things in the app's data folder: the **current** files, the **base** (files as of the last sync, with that commit's SHA), and settings. Changes are whatever differs between current and base, so there is no separate queue to go wrong. A few thousand links fit in memory: no database is needed. Write to a temporary file, then rename.
 
+Current and base sometimes have to change together (step 4 below). Write both to a new folder, then rename one small file that says which folder is in use. A crash leaves either the old pair or the new pair, never one of each.
+
+**Two programs use this folder:** the app and the `nomnom` command. Two operating system file locks keep them from undoing each other's work. The system releases a lock if its program dies.
+
+- **Files lock.** Hold it for every change: take the lock, read the files again, change them, write, let go. Never hold it during a network call, so saving a link never waits for GitHub.
+- **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token.
+
 ## Sync
 
 Runs on start, on return to the app, a few seconds after a change, and on pull-to-refresh.
 
-1. Read the branch head. If it equals the base commit and nothing changed locally, stop.
-2. Download year files whose blob SHA differs from base.
-3. Merge base, current and remote (below). Save the result locally.
-4. If the result differs from remote, make one commit with the remote head as parent, then move the branch **without force**.
-5. If GitHub rejects the move because someone else pushed, start again from 1. Try up to 5 times with a short random wait.
-6. Store the new base only after the branch has moved.
+1. Take the sync lock. If another sync has it, stop and try again a few seconds later.
+2. Read the branch head. If it equals the base commit and nothing changed locally, stop.
+3. Download year files whose blob SHA differs from base.
+4. Take the files lock. Merge base, current and remote (below). Save the merge as current, and the remote files with their commit SHA as the new base, **together**. Let go of the files lock.
+5. If the merge differs from remote, make one commit with the remote head as parent. Store its SHA as `pushing`, then move the branch **without force**.
+6. If GitHub rejects the move because someone else pushed, clear `pushing` and start again from 2. Try up to 5 times with a short random wait.
+7. Once the branch has moved, the commit that was pushed becomes the base. Clear `pushing`. If current changed in the meantime, sync again.
 
 If the app is closed at any point, running sync again must be safe.
+
+**Why the base moves in step 4 and not after the push.** The base is what this device last saw on GitHub. Say a laptop merges in a link from a phone, then loses its connection before pushing. If the base stayed old, that link would look like one the laptop had added. When the phone deletes it, the laptop would add it back.
+
+**Why `pushing` is stored.** GitHub can move the branch and the reply can still get lost. If `pushing` is set when a sync starts, ask GitHub whether the branch contains that commit. If it does, that commit is the base. If not, clear it and carry on.
 
 Use GitHub's Git Data endpoints (ref, commit, tree, blob), so one sync is one commit even when it touches several files. Commit messages: `Save JSON Lines`, `Edit JSON Lines`, `Delete JSON Lines`, or `Update 14 links`. Users may also edit by hand or with an agent, so expect changes from outside.
 
@@ -70,7 +82,7 @@ Compare each link by `id` in base, current and remote.
 | Deleted on one side, untouched on the other | Delete |
 | Deleted on one side, edited on the other | Keep the edited one |
 | Both edited different fields | Take both changes |
-| Both edited the same field | Newer `updated` wins. On a tie, take the value that sorts later as text, so the order of syncing never matters |
+| Both edited the same field | Newer `updated` wins. On a tie, take the value that sorts later as text, so it does not matter which of two devices syncs first |
 | Tags | Merge as a set: apply both sides' additions and removals |
 | `description` and `description_from` | Treat as one field |
 | Unreadable remote line | Keep |
@@ -80,3 +92,10 @@ Then, if two different ids hold the same link, keep the older id, join the tags,
 ## Tests to write first
 
 Every row above, plus: a random test that two devices end with the same bytes whichever syncs first; unknown fields survive a round trip; a damaged line survives; a link added on Dec 31 local time and Jan 1 UTC goes in the UTC year; interrupted sync at each step loses nothing.
+
+Also:
+
+- Interrupt a sync at each step, delete a link on another device, then sync again: the link stays deleted. Include the case where the branch moved but the reply was lost.
+- Two programs saving at the same moment keep both links.
+- A link saved while a sync is waiting for GitHub is kept, and goes out with the next one.
+- Two syncs started together refresh the token once.
