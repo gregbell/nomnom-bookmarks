@@ -155,7 +155,11 @@ class _Row extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 14,
                 children: [
-                  Tile(title: link.title, tags: link.tags),
+                  Tile(
+                    key: ValueKey(link.id),
+                    title: link.title,
+                    tags: link.tags,
+                  ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -227,7 +231,12 @@ class _WideRow extends StatelessWidget {
       child: Row(
         spacing: 14,
         children: [
-          Tile(title: link.title, tags: link.tags, size: 48),
+          Tile(
+            key: ValueKey(link.id),
+            title: link.title,
+            tags: link.tags,
+            size: 48,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
