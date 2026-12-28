@@ -67,33 +67,52 @@ class Welcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final setup = SetupScope.of(context);
-    final wide = columnsOf(context) != Columns.one;
     return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned.fill(child: _Circles()),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, box) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: Align(
-                    alignment: wide ? Alignment.center : Alignment.bottomCenter,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          // The words need about 350. The circles get the rest.
+          final scale = ((box.maxHeight - 350) / _Circles.height).clamp(
+            .45,
+            1.0,
+          );
+          final wide = box.maxWidth > 760;
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: box.maxWidth,
+                minHeight: box.maxHeight,
+              ),
+              child: Stack(
+                alignment: wide ? Alignment.center : Alignment.bottomCenter,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Center(child: _Circles(scale)),
+                  ),
+                  SafeArea(
+                    top: false,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 220, 24, 20),
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          _Circles.height * scale + 8,
+                          24,
+                          20,
+                        ),
                         child: setup.step == SetupStep.start
                             ? const _Hello()
                             : const SetupSteps(),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -113,7 +132,7 @@ class _Hello extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            'Save the good links',
+            'Save the good\u{a0}links',
             style: text.displaySmall!.copyWith(
               fontSize: 46,
               height: 1,
@@ -438,7 +457,9 @@ class _RepoRow extends StatelessWidget {
 
 /// The colored circles and the logo, placed as drawn on a 390 wide phone.
 class _Circles extends StatelessWidget {
-  const _Circles();
+  const _Circles(this.scale);
+  final double scale;
+  static const width = 390.0, height = 440.0;
 
   static const _all = [
     (-34.0, -8.0, 208.0, Color(0xFF8FCBFF)),
@@ -450,53 +471,30 @@ class _Circles extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      // Smaller on a short screen, so the words keep their room.
-      final scale = (box.maxHeight / 844).clamp(.55, 1.0);
-      final wide = box.maxWidth > 760;
-      return ExcludeSemantics(
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      width: width * scale,
+      height: height * scale,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final (x, y, size, color) in _all)
             Positioned(
-              left: wide
-                  ? (box.maxWidth - 390 * scale) / 2
-                  : (box.maxWidth - 390) / 2,
-              top: 0,
-              width: 390,
-              height: 460,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.topCenter,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (final (x, y, size, color) in _all)
-                      Positioned(
-                        left: x,
-                        top: y,
-                        child: Container(
-                          width: size,
-                          height: size,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    const Positioned(
-                      left: 119,
-                      top: 196,
-                      child: NomLogo(size: 152),
-                    ),
-                  ],
-                ),
+              left: x * scale,
+              top: y * scale,
+              child: Container(
+                width: size * scale,
+                height: size * scale,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
             ),
-          ],
-        ),
-      );
-    },
+          Positioned(
+            left: 119 * scale,
+            top: 196 * scale,
+            child: NomLogo(size: 152 * scale),
+          ),
+        ],
+      ),
+    ),
   );
 }

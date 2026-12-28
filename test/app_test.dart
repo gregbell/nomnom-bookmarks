@@ -25,7 +25,7 @@ void main() {
           );
         },
       );
-      expect(find.text('Save the good links'), findsOneWidget);
+      expect(find.textContaining('Save the good'), findsOneWidget);
       await app.tap(find.text('Continue with GitHub'));
       expect(find.text('Finish in your browser'), findsOneWidget);
       expect(app.opened.single.path, '/login/oauth/authorize');
@@ -373,7 +373,7 @@ void main() {
       await tester.ensureVisible(find.text('Sign out'));
       await app.tap(find.text('Sign out'));
       await app.tap(find.text('Sign out').last);
-      expect(find.text('Save the good links'), findsOneWidget);
+      expect(find.textContaining('Save the good'), findsOneWidget);
       final here = await tester.runAsync(app.nom.folder.load);
       expect(here!.links, hasLength(4));
       expect(app.remote.links, hasLength(4));
