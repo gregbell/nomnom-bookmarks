@@ -76,8 +76,15 @@ jobs:
         run: nix develop --command flutter build macos --release
       - name: iPhone app, unsigned
         run: nix develop --command flutter build ios --release --no-codesign
-      - name: iPhone app with a share extension added by script
-        run: nix develop --command ./spike/share_extension/build.sh
+      - name: iPhone app and share sheet, in a simulator
+        run: nix develop --command ./tool/test-iphone.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-test
+          path: |
+            build/iphone
+            !build/iphone/result.xcresult
       - name: Pack the Mac app
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/NomNom.app NomNom-mac.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

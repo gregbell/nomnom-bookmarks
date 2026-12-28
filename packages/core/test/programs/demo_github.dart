@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:nomnom_core/core.dart';
 import 'package:nomnom_core/testing/fake_github.dart';
 
-/// A stand-in GitHub for tool/demo.sh, with some links in the repo.
+/// A stand-in GitHub for tool/test-iphone.sh, with some links in the repo.
 Future<void> main(List<String> args) async {
   final hub = await FakeGitHub.start(port: 47900);
   hub.login = 'you';

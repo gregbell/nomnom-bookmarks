@@ -21,11 +21,11 @@ final class RunnerUITests: XCTestCase {
     look("1 signed in")
 
     XCUIDevice.shared.system.open(URL(string: "https://www.rust-lang.org/")!)
-    find("rust-lang.org", in: safari)
+    find("A language empowering everyone", in: safari)
     look("2 safari")
     openShareMenu()
     look("3 share menu")
-    tap("NomNom", in: safari, exactly: true)
+    pickNomNom()
     find("Save link", in: safari, sheet)
     find("Add tag essay", in: safari, sheet)
     look("4 sheet")
@@ -47,7 +47,22 @@ final class RunnerUITests: XCTestCase {
     let share = safari.buttons["ShareButton"]
     if share.waitForExistence(timeout: 5), share.isHittable { return share.tap() }
     tap("MoreMenuButton", in: safari)
+    look("2b menu")
     tap("Share", in: safari, exactly: true)
+  }
+
+  /// A new app comes last in the row of apps, which may need some scrolling.
+  private func pickNomNom() {
+    let name = NSPredicate(format: "label == %@", "NomNom")
+    let others = NSPredicate(
+      format: "label IN %@",
+      ["Messages", "Mail", "Reminders", "Notes", "Freeform", "Books", "Journal", "News"])
+    for _ in 0..<6 {
+      let found = safari.descendants(matching: .any).matching(name).allElementsBoundByIndex
+      if found.contains(where: \.isHittable) { break }
+      safari.cells.matching(others).allElementsBoundByIndex.last(where: \.isHittable)?.swipeLeft()
+    }
+    tap("NomNom", in: safari, exactly: true)
   }
 
   // Finding things
@@ -73,8 +88,14 @@ final class RunnerUITests: XCTestCase {
   ) -> XCUIElement? {
     let match = exactly ? "==" : "CONTAINS"
     let fits = NSPredicate(format: "label \(match) %@ OR identifier == %@", text, text)
-    let end = Date().addingTimeInterval(60)
+    let end = Date().addingTimeInterval(180)
     repeat {
+      // On a new phone Safari explains itself, on top of the page. Never ask while it
+      // is in the background: a sleeping app does not answer.
+      if places.contains(where: { $0 === safari }), safari.state == .runningForeground {
+        let tip = safari.otherElements["TipView"].buttons["xmark.circle.fill"]
+        if tip.exists { tip.tap() }
+      }
       for place in places where place.exists {
         let all = place.descendants(matching: .any).matching(fits).allElementsBoundByIndex
         if let found = all.first(where: { $0.exists && $0.isHittable }) { return found }
