@@ -34,6 +34,23 @@ void main() {
       expect(app.nom.repo, 'greg/bookmarks');
     });
 
+    testWidgets('coming back from the browser keeps the new repo', (
+      tester,
+    ) async {
+      final app = await TestApp.start(tester, setUp: false);
+      await tester.runAsync(() async {
+        final using = app.nom.useRepo((
+          name: 'greg/bookmarks',
+          page: '',
+          private: true,
+          branch: 'main',
+        ));
+        await app.nom.resume();
+        await using;
+      });
+      expect(app.nom.repo, 'greg/bookmarks');
+    });
+
     testWidgets('install the app, then let NomNom make the repo', (
       tester,
     ) async {

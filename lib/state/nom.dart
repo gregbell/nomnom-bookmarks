@@ -77,7 +77,6 @@ class Nom extends ChangeNotifier {
 
   /// Back in front. A link may have been saved from another app meanwhile.
   Future<void> resume() async {
-    _settings = await folder.settings();
     await _show(await folder.load());
     await syncNow();
   }
