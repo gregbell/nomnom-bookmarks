@@ -17,6 +17,8 @@ defaults:
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: true
+  # Only builds for a release get it. The others sign in with a code.
+  GITHUB_CLIENT_SECRET: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.NOMNOM_CLIENT_SECRET || '' }}
 
 jobs:
   linux-android:
@@ -53,7 +55,7 @@ jobs:
         run: nix build --print-build-logs
       - name: AppImage, on systems without Nix
         run: |
-          nix build .#appimage --print-build-logs --out-link NomNom-x86_64.AppImage
+          nix build .#appimage --impure --out-link NomNom-x86_64.AppImage
           ./tool/test-appimage.sh NomNom-x86_64.AppImage build/appimage debian:13 ubuntu:24.04
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -63,11 +65,21 @@ jobs:
             NomNom-x86_64.AppImage
             build/appimage
       - name: Android app
-        run: nix develop --command flutter build apk --release
+        env:
+          KEY: ${{ secrets.ANDROID_KEY }}
+          KEY_PROPERTIES: ${{ secrets.ANDROID_KEY_PROPERTIES }}
+        run: |
+          if [ -n "$KEY" ]; then
+            base64 --decode <<<"$KEY" >android/nomnom.jks
+            echo "$KEY_PROPERTIES" >android/key.properties
+          fi
+          nix develop --command flutter build apk --release \
+            --dart-define=GITHUB_CLIENT_SECRET="$GITHUB_CLIENT_SECRET"
+          mv build/app/outputs/flutter-apk/app-release.apk NomNom-android.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: NomNom-android.apk
 
   apple:
     name: iPhone and Mac
@@ -84,7 +96,15 @@ jobs:
       - name: Core library
         run: nix develop --command bash -c 'cd packages/core && dart pub get --enforce-lockfile && dart test'
       - name: Mac app
-        run: nix develop --command flutter build macos --release
+        run: >
+          nix develop --command ./tool/pack-mac.sh
+          --dart-define=GITHUB_CLIENT_SECRET="$GITHUB_CLIENT_SECRET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: NomNom-mac.zip
+      - name: Mac app, with the real keychain and links
+        run: nix develop --command ./tool/test-desktop.sh macos
       - name: iPhone app, unsigned
         run: nix develop --command flutter build ios --release --no-codesign
       - name: iPhone app and share sheet, in a simulator
@@ -96,12 +116,6 @@ jobs:
           path: |
             build/iphone
             !build/iphone/result.xcresult
-      - name: Pack the Mac app
-        run: ditto -c -k --keepParent build/macos/Build/Products/Release/NomNom.app NomNom-mac.zip
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mac
-          path: NomNom-mac.zip
 
   windows:
     name: Windows
@@ -124,8 +138,39 @@ jobs:
       - name: Windows app
         run: |
           flutter pub get --enforce-lockfile
-          flutter build windows --release
+          flutter build windows --release \
+            --dart-define=GITHUB_CLIENT_SECRET="$GITHUB_CLIENT_SECRET"
+          dart compile exe --define=GITHUB_CLIENT_SECRET="$GITHUB_CLIENT_SECRET" \
+            packages/core/bin/nomnom.dart -o build/windows/x64/runner/Release/nomnom.exe
+      - name: Pack the Windows app
+        shell: pwsh
+        run: |
+          Move-Item build/windows/x64/runner/Release NomNom
+          Compress-Archive NomNom NomNom-windows.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
-          path: build/windows/x64/runner/Release
+          path: NomNom-windows.zip
+      - name: Windows app, with the real credential store and links
+        run: ./tool/test-desktop.sh windows
+
+  # Runs only for a tag like v0.1.0, which is how Greg makes a release.
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-android, apple, windows]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Put the files on GitHub, as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download ${{ github.run_id }} --dir files
+          mkdir out
+          find files -name 'NomNom-*' -exec mv -t out {} +
+          (cd out && sha256sum -- * >SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" out/* --draft --generate-notes

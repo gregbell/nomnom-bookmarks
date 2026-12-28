@@ -116,6 +116,11 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           id = "io.github.gregbell.nomnom";
+          secret =
+            let
+              value = builtins.getEnv "GITHUB_CLIENT_SECRET";
+            in
+            lib.optionalString (value != "") "GITHUB_CLIENT_SECRET=${value}";
         in
         rec {
           default = (flutterFor pkgs).buildFlutterApplication {
@@ -135,8 +140,12 @@
               ];
             };
             autoPubspecLock = ./pubspec.lock;
+            # Only a release build has it, with --impure. Without it people sign in with
+            # a code. See docs/GITHUB.md.
+            flutterBuildFlags = lib.optional (secret != "") "--dart-define=${secret}";
             postBuild = ''
               dart compile exe --packages=.dart_tool/package_config.json \
+                ${lib.optionalString (secret != "") "--define=${secret}"} \
                 packages/core/bin/nomnom.dart -o build/nomnom
             '';
             postInstall = ''
