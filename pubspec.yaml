@@ -32,6 +32,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Runs the real app on GitHub's Mac and Windows machines.
+  integration_test:
+    sdk: flutter
   flutter_lints: ^6.0.0
 
 flutter:
