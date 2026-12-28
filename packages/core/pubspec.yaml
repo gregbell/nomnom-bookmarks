@@ -7,6 +7,8 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  args: ^2.7.0
+  charset: ^2.0.1
   crypto: ^3.0.8 # SHA-256, for PKCE and repeatable ids
   dbus: ^0.8.1 # the Linux keyring, without the crash described in docs/notes
   html: ^0.15.8 # reads titles, page text and import files

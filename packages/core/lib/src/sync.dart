@@ -147,7 +147,7 @@ String describe(Library before, Library after) {
 /// would act on: no mentions, issue numbers or "[skip ci]".
 String _subject(Link link) {
   var title = link.title
-      .replaceAll(RegExp(r'[\x00-\x20\x7f  ]+'), ' ')
+      .replaceAll(RegExp(r'[\x00-\x20\x7f\u2028\u2029]+'), ' ')
       .replaceAll(RegExp(r'[\[\]]'), '')
       .trim();
   if (title.runes.length > 60) {
@@ -155,6 +155,6 @@ String _subject(Link link) {
   }
   return title.replaceAllMapped(
     RegExp(r'[@#](?=\w)|(?<=\bGH)-(?=\d)', caseSensitive: false),
-    (match) => '${match[0]}​',
+    (match) => '${match[0]}\u200b',
   );
 }

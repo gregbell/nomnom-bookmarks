@@ -319,7 +319,7 @@ void main() {
     expect(save('JSON Lines'), 'Save JSON Lines');
     expect(
       save('Hi @greg, fixes #12\n\nCo-authored-by: x [skip ci]'),
-      'Save Hi @​greg, fixes #​12 Co-authored-by: x skip ci',
+      'Save Hi @\u200bgreg, fixes #\u200b12 Co-authored-by: x skip ci',
     );
     expect(save('x' * 200).length, lessThan(70));
   });
