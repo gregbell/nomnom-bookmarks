@@ -1,0 +1,99 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: true
+
+jobs:
+  linux-android:
+    name: Checks, Linux and Android
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Get the toolchain
+        run: nix develop --command flutter --version
+      - name: Format, analyze, test
+        run: |
+          nix develop --command bash -euo pipefail -c '
+            flutter pub get --enforce-lockfile
+            dart format --output=none --set-exit-if-changed lib test spike
+            flutter analyze
+            flutter test
+          '
+      - name: Sign-in script against a fake GitHub
+        run: >
+          nix develop --command
+          nix shell --inputs-from . nixpkgs#desktop-file-utils nixpkgs#glib nixpkgs#curl
+          --command ./spike/signin/self-test.sh
+      - name: Linux app
+        run: nix build --print-build-logs
+      - name: Android app
+        run: nix develop --command flutter build apk --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  apple:
+    name: iPhone and Mac
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # Flutter and Ruby come from Nix. Xcode cannot, so it comes from the runner.
+      - name: Get the toolchain
+        run: |
+          nix develop --command flutter --version
+          xcodebuild -version
+      - name: Mac app
+        run: nix develop --command flutter build macos --release
+      - name: iPhone app, unsigned
+        run: nix develop --command flutter build ios --release --no-codesign
+      - name: iPhone app with a share extension added by script
+        run: nix develop --command ./spike/share_extension/build.sh
+      - name: Pack the Mac app
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/NomNom.app NomNom-mac.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: NomNom-mac.zip
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Nix does not run on Windows. flake.nix refuses to evaluate unless
+      # .flutter-version matches the Flutter that Nix gives the other builds.
+      - name: Get the toolchain
+        run: |
+          git clone --quiet --depth 1 --branch "$(cat .flutter-version)" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          cygpath -w "$RUNNER_TEMP/flutter/bin" >>"$GITHUB_PATH"
+      - name: Windows app
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+          flutter build windows --release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: build/windows/x64/runner/Release
