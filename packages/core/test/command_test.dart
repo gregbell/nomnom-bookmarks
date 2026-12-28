@@ -1,3 +1,7 @@
+// Starts the real command many times, which is slow on a busy computer.
+@Timeout(Duration(minutes: 3))
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,7 +26,12 @@ void main() {
   Future<ProcessResult> nomnom(List<String> args, {String data = 'a'}) =>
       Process.run(
         Platform.resolvedExecutable,
-        ['run', 'bin/nomnom.dart', ...args],
+        [
+          // Quicker than "dart run", which checks the packages every time.
+          '--packages=.dart_tool/package_config.json',
+          'bin/nomnom.dart',
+          ...args,
+        ],
         environment: {
           'NOMNOM_DEV_DATA': '${temp.path}/$data',
           'NOMNOM_DEV_GITHUB': hub.url,
