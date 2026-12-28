@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -48,8 +49,27 @@ Future<Directory> openFolder() async => Platform.isAndroid || Platform.isIOS
 /// without Apple's signature.
 Future<Inbox?> openInbox() async {
   if (!Platform.isIOS) return null;
+  final profile = File(
+    '${File(Platform.resolvedExecutable).parent.path}/embedded.mobileprovision',
+  );
   final path = await PathProviderFoundation().getContainerPath(
-    appGroupIdentifier: 'group.io.github.gregbell.nomnom',
+    appGroupIdentifier: sharedGroup(
+      await profile.exists() ? latin1.decode(await profile.readAsBytes()) : '',
+    ),
   );
   return path == null ? null : Inbox(Directory(path));
+}
+
+/// The name of the folder shared with the share sheet, from Apple's [profile] inside
+/// the app. Signing with a free Apple account adds the account's own code to the
+/// name. `Draft.swift` does the same.
+String sharedGroup(String profile) {
+  const ours = 'group.io.github.gregbell.nomnom';
+  final names = [
+    for (final match in RegExp(
+      '<string>(${RegExp.escape(ours)}(?:\\.[^<]+)?)</string>',
+    ).allMatches(profile))
+      match[1]!,
+  ]..sort((a, b) => a.length.compareTo(b.length));
+  return names.firstOrNull ?? ours;
 }

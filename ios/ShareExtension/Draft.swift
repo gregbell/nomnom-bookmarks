@@ -98,9 +98,22 @@ struct SharedLink: Encodable {
 /// The one folder that this and the app can both open.
 enum SharedFolder {
   private static var folder: URL? {
-    FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: "group.io.github.gregbell.nomnom")
+    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
   }
+
+  /// Signing with a free Apple account adds the account's own code to the name, so
+  /// look it up in Apple's profile. `sharedGroup` in `store.dart` does the same.
+  private static let group: String = {
+    let ours = "group.io.github.gregbell.nomnom"
+    guard let file = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+      let data = try? Data(contentsOf: file),
+      let profile = String(data: data, encoding: .isoLatin1)
+    else { return ours }
+    let names = profile.components(separatedBy: "<string>").dropFirst()
+      .compactMap { $0.components(separatedBy: "</string>").first }
+      .filter { $0 == ours || $0.hasPrefix(ours + ".") }
+    return names.min { $0.count < $1.count } ?? ours
+  }()
 
   /// The tags in use, most used first.
   static func tags() -> [String] {
