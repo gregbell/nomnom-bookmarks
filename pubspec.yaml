@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  nomnom_core:
+    path: packages/core
   # Material widgets. Since Flutter 3.50 they live in this package, not in the SDK.
   material_ui: ^1.1.0
 

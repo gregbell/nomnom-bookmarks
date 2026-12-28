@@ -115,6 +115,8 @@
                 ./assets
                 ./lib
                 ./linux
+                ./packages/core/lib
+                ./packages/core/pubspec.yaml
                 ./pubspec.yaml
                 ./pubspec.lock
               ];

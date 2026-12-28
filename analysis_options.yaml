@@ -5,6 +5,8 @@ analyzer:
     - build/**
     # Throwaway, and each has its own packages.
     - spike/**
+    # Has its own, stricter for plain Dart. CI checks it separately.
+    - packages/**
     - android/**
     - ios/**
     - windows/**
