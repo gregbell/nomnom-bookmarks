@@ -81,6 +81,15 @@
               ANDROID_HOME = sdkRoot;
               ANDROID_SDK_ROOT = sdkRoot;
               JAVA_HOME = pkgs.jdk21_headless.home;
+              # Without these GTK ends the app when its file dialog opens.
+              shellHook = ''
+                export XDG_DATA_DIRS=${
+                  lib.concatMapStringsSep ":" (p: "${p}/share/gsettings-schemas/${p.name}") [
+                    pkgs.gtk3
+                    pkgs.gsettings-desktop-schemas
+                  ]
+                }:$XDG_DATA_DIRS
+              '';
               # Google's aapt2 binary does not run on NixOS. Use the patched one.
               GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/36.0.0/aapt2";
             };
