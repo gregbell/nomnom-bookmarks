@@ -94,7 +94,7 @@ Future<int> _save(Folder folder, ArgResults options) async {
 }
 
 Future<int> _list(Folder folder, ArgResults options) async {
-  final links = find(
+  final links = findLinks(
     (await folder.load()).newestFirst,
     tags: cleanTags(options.multiOption('tag')).toSet(),
     query: options.rest.join(' '),

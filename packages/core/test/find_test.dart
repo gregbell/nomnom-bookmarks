@@ -10,7 +10,7 @@ void main() {
     link(3, title: 'Zig and JSON', tags: ['zig', 'json']),
   ];
   List<String> titles({Set<String> tags = const {}, String query = ''}) => [
-    for (final l in find(links, tags: tags, query: query)) l.title,
+    for (final l in findLinks(links, tags: tags, query: query)) l.title,
   ];
 
   test('tags narrow, words narrow, and case does not matter', () {

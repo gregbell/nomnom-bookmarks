@@ -2,7 +2,7 @@ import 'link.dart';
 
 /// Links that have every one of [tags] and every word of [query], in the order
 /// they came in.
-List<Link> find(
+List<Link> findLinks(
   Iterable<Link> links, {
   Set<String> tags = const {},
   String query = '',
