@@ -92,13 +92,14 @@ class _LinkSheet extends StatelessWidget {
 }
 
 class _SampleNote extends StatelessWidget {
-  const _SampleNote();
+  const _SampleNote({this.color});
+  final Color? color;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: Text(
       'This is a sample link. It is not saved anywhere.',
-      style: Theme.of(context).textTheme.bodySmall,
+      style: Theme.of(context).textTheme.bodySmall!.copyWith(color: color),
     ),
   );
 }
@@ -225,7 +226,7 @@ class LinkPanel extends StatelessWidget {
                           .copyWith(color: ink),
                     ),
                   ],
-                  if (isSample(link)) const _SampleNote(),
+                  if (isSample(link)) _SampleNote(color: ink),
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 8,
