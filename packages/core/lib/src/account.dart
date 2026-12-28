@@ -33,6 +33,7 @@ class Account {
     required this.folder,
     required this.store,
     required this.signIn,
+    this.renews = true,
     this.template = 'gregbell/nomnom-template',
   }) {
     github = GitHub(token: _token, refresh: _replace, api: signIn.api);
@@ -41,6 +42,10 @@ class Account {
   final Folder folder;
   final SecretStore store;
   final SignIn signIn;
+
+  /// False for the part of a phone app that opens over other apps. Renewing
+  /// replaces the pair, and the main app would be left with one that is over.
+  final bool renews;
   final String template;
   late final GitHub github;
 
@@ -76,6 +81,7 @@ class Account {
 
   /// Several requests can be refused at once. Only the first gets a new pair.
   Future<String?> _replace(String refused) async {
+    if (!renews) return null;
     final waiting = _renewing;
     if (waiting != null) return waiting;
     if (_last case final now? when now.access != refused) return now.access;

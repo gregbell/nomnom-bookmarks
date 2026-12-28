@@ -15,8 +15,18 @@ import 'sync.dart';
 const _developing = !bool.fromEnvironment('dart.vm.product');
 
 /// For trying things out: `NOMNOM_DEV_…` variables work in debug builds only.
-String? _dev(String name) =>
-    _developing ? Platform.environment['NOMNOM_DEV_$name'] : null;
+/// Phones have no environment, so there they come from `--dart-define`.
+String? _dev(String name) => _developing
+    ? Platform.environment['NOMNOM_DEV_$name'] ?? _defined[name]
+    : null;
+
+const _defined = {
+  if (bool.hasEnvironment('NOMNOM_DEV_GITHUB')) ...{
+    'GITHUB': String.fromEnvironment('NOMNOM_DEV_GITHUB'),
+    'CLIENT_ID': String.fromEnvironment('NOMNOM_DEV_CLIENT_ID'),
+    'CLIENT_SECRET': String.fromEnvironment('NOMNOM_DEV_CLIENT_SECRET'),
+  },
+};
 
 /// A computer's data folder. Phones have their own, which the app asks for.
 Directory dataFolder() {
