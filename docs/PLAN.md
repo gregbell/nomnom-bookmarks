@@ -43,6 +43,4 @@ Packaging, signing where it is worth it, releases on GitHub. Linux as AppImage o
 ## What only Greg can do
 
 - Create the `nomnom-template` repo from `template-repo/` (mark it as a template)
-- Register the GitHub App, to finish the sign-in test from milestone 1 (`spike/signin/README.md`)
-- Buy nomnombookmarks.app, only if `nomnom://auth` fails the sign-in test and phones need an `https` link instead
 - Apple account, before milestone 5

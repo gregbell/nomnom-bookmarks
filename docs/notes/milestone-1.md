@@ -2,20 +2,25 @@
 
 December 28, 2026. The code is in `spike/`, and is not part of the app.
 
-## Sign-in callbacks: half proven
+## Sign-in callbacks: both work
 
-Works on Linux, against a fake GitHub that follows the documented rules (`spike/signin/self-test.sh`): the `127.0.0.1:47823` listener, a `nomnom://auth` link opened through the desktop, the PKCE exchange, and refreshing.
+Tested on Linux with the real GitHub, the registered app and Chromium (`spike/signin/`):
 
-**Not proven yet: that the real GitHub accepts `nomnom://auth`.** That needs the registered app. `spike/signin/README.md` has the steps.
+- `http://127.0.0.1:47823/callback` works, with PKCE.
+- `nomnom://auth` works. Tested by opening the link on Linux. Android, iPhone and Mac still need their own test of the app receiving it.
+- `127.0.0.1` on a port that is not registered: nothing came back within three minutes. That fits the exact-match rule below.
+- Refreshing gave a new pair, and the old access token stopped working at once (401). Access tokens last 8 hours, refresh tokens 182 days.
 
 From GitHub's docs, read the same day:
 
 - GitHub App callbacks must match exactly, port included. The rule that ignores the port on `127.0.0.1` is documented only for OAuth Apps. So 47823 has to stay fixed.
-- Custom schemes are not listed as allowed or refused. One line suggests they work: the account picker appears "if the application has a non-HTTP redirect URI".
+- Custom schemes are not listed as allowed or refused, so the test above is the only proof.
 - The client secret is required even with PKCE.
 - From January 5, 2027, newly registered apps can only issue expiring tokens. We want those anyway.
 
-For milestone 3: Linux hands the link back as `nomnom://auth/`, with a slash added. Compare the parts, not the text.
+- The **Repository creation** permission covers `POST /user/repos` and creating from a template, and nothing else. It works with a user's token.
+
+For milestone 3: some Linux tools hand the link back as `nomnom://auth/`, with a slash added. Compare the parts, not the text.
 
 ## Keychain on Linux: works, with two traps
 

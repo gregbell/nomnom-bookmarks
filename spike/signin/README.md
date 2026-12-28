@@ -1,8 +1,8 @@
 # Sign-in test
 
-Finds out which callbacks GitHub accepts for a GitHub App. Needs Greg once, because only he can register the app.
+Finds out which callbacks GitHub accepts for a GitHub App.
 
-1. Register the app with the link in `docs/GITHUB.md`. Use `https://github.com/gregbell/nomnom-bookmarks` as the homepage. Tick **Enable Device Flow**, and check that Contents is **Read and write**.
+1. Register the app as `docs/GITHUB.md` describes. (Done on December 28, 2026.)
 2. Generate a client secret. Put it and the client ID in `secrets.json` at the top of the repo. Git ignores that file.
 
        {"GITHUB_CLIENT_ID": "...", "GITHUB_CLIENT_SECRET": "..."}

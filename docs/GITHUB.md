@@ -4,16 +4,18 @@ One **GitHub App**, registered once by Greg. Users sign in and install it on the
 
 Facts below were checked against GitHub's docs in December 2026, unless marked **Test this first**.
 
-## Register the app (Greg does this)
+## Register the app
 
-This link opens GitHub's form mostly filled in:
+Done on December 28, 2026: https://github.com/apps/nomnom-bookmarks. To do it again, this link opens GitHub's form partly filled in:
 
 https://github.com/settings/apps/new?name=NomNom%20Bookmarks&description=Keeps%20your%20bookmarks%20in%20a%20GitHub%20repo%20you%20own.&url=https://github.com/gregbell/nomnom-bookmarks&callback_urls[]=http://127.0.0.1:47823/callback&callback_urls[]=nomnom://auth&public=true&webhook_active=false&contents=write
 
-1. The homepage is the source repo. Change it if nomnombookmarks.app is bought.
-2. Check that Repository permissions shows **Contents: Read and write**, and nothing else beyond the required Metadata: Read.
-3. Leave token expiry on. Tick **Enable Device Flow**.
-4. After creating it, note the client ID and generate a client secret. No private key is needed.
+1. The homepage is the source repo.
+2. The link does not fill in the redirect URIs. Add both by hand, without wildcard matching: `http://127.0.0.1:47823/callback` and `nomnom://auth`.
+3. Repository permissions: **Contents: Read and write** and **Repository creation: write**, plus the required Metadata: Read. Not **Administration**: it can create repos too, but also delete them, make them public and add people.
+4. Leave token expiry on. Tick **Enable Device Flow**. Webhook off. Any account can install it.
+5. After creating it, note the client ID and generate a client secret.
+6. GitHub wants a private key to exist before anyone can install the app. NomNom never uses it. Generate one and delete the downloaded file. Never put it in the repo or the app: whoever has it can act as NomNom on every account that installed it.
 
 Do not commit the secret. Pass both values at build time with `--dart-define-from-file=secrets.json`, with `secrets.json` in `.gitignore`. Anyone can pull the secret out of a shipped app, and GitHub's guidance accepts that for native apps. PKCE protects the sign-in, not the secret. So never build anything that trusts a NomNom token as proof that a request came from the real app.
 
@@ -23,7 +25,7 @@ Do not commit the secret. Pass both values at build time with `--dart-define-fro
 2. Return to the app. Phones and Mac: `nomnom://auth`. Linux and Windows: a listener on `127.0.0.1:47823`, open only while signing in.
 3. Check `state`, then POST to `https://github.com/login/oauth/access_token` with `client_id`, `client_secret`, `code`, `redirect_uri` and `code_verifier`.
 
-**Test this first:** GitHub's GitHub App docs do not mention custom schemes such as `nomnom://`, or say whether the port is ignored for `127.0.0.1`. They do say that callback URLs must match exactly by default. Prove both callbacks work before building the sign-in screens. If port 47823 is busy, use device flow. If custom schemes fail, use an `https` link on nomnombookmarks.app that the phone hands to the app.
+Both callbacks were proven against the real GitHub on December 28, 2026 (`docs/notes/milestone-1.md`). The port has to match the registered one, so if 47823 is busy, use device flow.
 
 **Device flow** is the fallback for a computer with no browser. Show the code, open `https://github.com/login/device`, and poll no faster than GitHub says. It needs no client secret. Do not offer it by default: GitHub warns it can be used for phishing.
 
@@ -39,14 +41,16 @@ Do not commit the secret. Pass both values at build time with `--dart-define-fro
 
 1. Sign in, then `GET /user`.
 2. Look for an existing repo: `GET /user/installations`, then `GET /user/installations/{id}/repositories`. A repo with `nomnom.json` at its root is a match. This is what makes a second device quick. If there are several, ask.
-3. If there is none, open GitHub's new-repo form, filled in:
-   `https://github.com/new?owner=@me&name=bookmarks&visibility=private&template_owner=OWNER&template_name=nomnom-template`
-4. Then open the install page:
+3. If there is none, open the install page:
    `https://github.com/apps/APP-SLUG/installations/new/permissions?suggested_target_id=USER_ID`
-   Tell the user to choose **Only select repositories**, then their bookmarks repo. Without `repository_ids[]`, GitHub preselects **all** repositories. For a public repo, look up its id without a token and add `&repository_ids[]=ID`.
-5. When the app is in front again, check step 2 again until the repo shows up. Offer a "Check again" button too.
+   Tell the user to choose **Only select repositories**, then their bookmarks repo if they have one. Without `repository_ids[]`, GitHub preselects **all** repositories. For a public repo, look up its id without a token and add `&repository_ids[]=ID`.
+4. When the app is in front again, check step 2 again. Offer a "Check again" button too.
+5. If it is installed but there is still no bookmarks repo, offer to create one: private, named `bookmarks`, from the template (`POST /repos/OWNER/nomnom-template/generate`). Show the name and that it is private, and wait for a tap. GitHub gives the app access to repos it creates.
 
-The app cannot create the repo itself: that would need a much broader permission. Installing happens once per account, not per device.
+**Test this first:** can someone who has no repos install the app with **Only select repositories**? GitHub's docs do not say. If not, or if creating fails, fall back to GitHub's new-repo form before the install page:
+`https://github.com/new?owner=@me&name=bookmarks&visibility=private&template_owner=OWNER&template_name=nomnom-template`
+
+Installing happens once per account, not per device.
 
 If the user picked an existing repo without `nomnom.json`, offer to add the starter files, and never touch its other files. If a user gives the app many repos, use only the bookmarks one and suggest narrowing it.
 
