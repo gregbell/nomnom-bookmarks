@@ -81,6 +81,7 @@ class TestApp {
     void Function(FakeGitHub hub)? before,
     Stream<Incoming>? incoming,
     bool browser = true,
+    String clientSecret = FakeGitHub.clientSecret,
   }) async {
     tester.view
       ..physicalSize = size
@@ -123,7 +124,7 @@ class TestApp {
           store: store,
           signIn: SignIn(
             clientId: FakeGitHub.clientId,
-            clientSecret: FakeGitHub.clientSecret,
+            clientSecret: clientSecret,
             web: hub.url,
             api: hub.url,
           ),

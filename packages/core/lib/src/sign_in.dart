@@ -101,6 +101,9 @@ class SignIn {
   }) : _client = client ?? HttpClient();
 
   final String clientId, clientSecret, web, api;
+
+  /// Without the secret only a code works.
+  bool get needsCode => clientSecret.isEmpty;
   final HttpClient _client;
 
   /// Linux and Windows. The port has to be this one: GitHub checks it.
@@ -236,6 +239,7 @@ class SignIn {
 
   /// Ends this one sign-in at GitHub. Other devices stay signed in.
   Future<void> end(Tokens tokens) async {
+    if (needsCode) return; // GitHub wants the secret for this
     try {
       final request = await _client.deleteUrl(
         Uri.parse('$api/applications/$clientId/token'),

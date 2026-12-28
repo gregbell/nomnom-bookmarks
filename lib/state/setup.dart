@@ -76,6 +76,7 @@ class Setup extends ChangeNotifier {
   }
 
   Future<void> signIn() async {
+    if (_account.signIn.needsCode) return signInWithCode();
     final round = ++_round;
     _stop?.call();
     final attempt = _attempt = _account.signIn.start(

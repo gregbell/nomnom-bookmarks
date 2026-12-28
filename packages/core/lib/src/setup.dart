@@ -40,10 +40,15 @@ Directory dataFolder() {
   );
 }
 
-/// Values from `secrets.json`, given when building. See docs/GITHUB.md.
+/// The secret comes from `secrets.json` when building. A build without it signs
+/// in with a code instead, so anyone can build the app. See docs/GITHUB.md.
 SignIn signInForThisBuild() => SignIn(
   clientId:
-      _dev('CLIENT_ID') ?? const String.fromEnvironment('GITHUB_CLIENT_ID'),
+      _dev('CLIENT_ID') ??
+      const String.fromEnvironment(
+        'GITHUB_CLIENT_ID',
+        defaultValue: 'Iv23liaVajv0wRNGPgDe',
+      ),
   clientSecret:
       _dev('CLIENT_SECRET') ??
       const String.fromEnvironment('GITHUB_CLIENT_SECRET'),

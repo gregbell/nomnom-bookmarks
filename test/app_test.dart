@@ -77,6 +77,19 @@ void main() {
       expect(app.nom.repo, 'greg/bookmarks');
     });
 
+    testWidgets('built without the secret: type a code', (tester) async {
+      final app = await TestApp.start(
+        tester,
+        setUp: false,
+        clientSecret: '',
+        before: (hub) => hub.addBookmarksRepo(),
+      );
+      await app.tap(find.text('Continue with GitHub'));
+      await app.settle(40);
+      expect(app.nom.repo, 'greg/bookmarks');
+      expect(app.opened, isEmpty);
+    });
+
     testWidgets('cancel, then look around with sample links', (tester) async {
       final app = await TestApp.start(tester, setUp: false);
       await app.tap(find.text('Continue with GitHub'));
