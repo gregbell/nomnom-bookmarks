@@ -1,0 +1,6 @@
+name: signin_spike
+publish_to: 'none'
+environment:
+  sdk: ^3.14.3
+dependencies:
+  crypto: ^3.0.6 # SHA-256 for PKCE
