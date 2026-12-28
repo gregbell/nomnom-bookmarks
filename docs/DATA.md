@@ -51,6 +51,8 @@ Current and base sometimes have to change together (step 4 below). Write both to
 - **Files lock.** Hold it for every change: take the lock, read the files again, change them, write, let go. Never hold it during a network call, so saving a link never waits for GitHub.
 - **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token.
 
+After each change a program also writes a file called `changed`. The app watches it, so a link saved in a terminal shows up in the open window.
+
 ## Sync
 
 Runs on start, on return to the app, a few seconds after a change, and on pull-to-refresh.

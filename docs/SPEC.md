@@ -46,7 +46,7 @@ Off unless the device can do it. The button is hidden when nothing is available.
 
 | Device | Uses |
 | --- | --- |
-| Computer | A command the user picks in Settings: Claude Code, Codex, Ollama, or their own. The app detects which are installed |
+| Computer | A command the user picks in Settings: Claude Code, Ollama, or their own. The app detects which are installed |
 | iPhone | Apple's on-device model, where supported |
 | Android | Google's on-device model (ML Kit GenAI), where supported |
 
@@ -54,7 +54,7 @@ Off unless the device can do it. The button is hidden when nothing is available.
 - Run coding agents with **all tools off**, in an empty temporary folder. A page could contain instructions meant for the agent. Check each command's current help for the right flag, and leave that agent out if it cannot be done.
 - Ask for two or three plain sentences. Limit to 60 seconds, with a Cancel button.
 - The result is shown for review, marked as a summary, with Undo. It is never saved automatically.
-- Tell the user, once, that Claude Code and Codex send the page text to their provider. Ollama and the phone models do not.
+- Tell the user, once, that Claude Code sends the page text to its provider. Ollama and the phone models do not.
 
 ## Left out on purpose
 
@@ -64,14 +64,15 @@ Accounts, servers, following people, comments, page archives, browser history, f
 
 Browser extension, tag rename across all links, tag bundles, longer notes in `notes/<id>.md`, a web version.
 
-## Open questions for Greg
+## Chosen while building
 
-1. A damaged line gets fixed or removed on GitHub. What does the app do with its own copy? Suggested: compare damaged lines by their exact text, the way links are compared by `id`. If this device did not touch the line, follow GitHub.
-2. What color is the tile of a link with no tags? Suggested: Well, with the normal text color.
-3. Does a link saved offline get its real title later? Suggested: yes, once online, if the title is still the host the app filled in. Fill the description only if it is empty.
-4. What happens to browser folders on import? Suggested: each folder name becomes a tag, except the browser's own, such as "Bookmarks bar".
+Greg asked to keep going without stopping, so the suggested answers became the behavior. Each is easy to change.
 
-Number 1 is needed for milestone 2, the rest for milestone 3.
+1. A damaged line that was fixed or removed on GitHub: damaged lines are compared by their exact text, the way links are compared by `id`. If this device did not touch the line, GitHub's version wins.
+2. A link with no tags has a tile in the Well color, with the normal text color.
+3. A link saved offline gets its real title once online, if the title is still the host that the app filled in. The description is filled in only if it is empty.
+4. On import, each browser folder name becomes a tag, except the browser's own, such as "Bookmarks bar".
+5. Codex is left out of the summary tools. It cannot run with all its tools off (`docs/notes/milestone-3.md`). People can still set it as their own command.
 
 ## Decided
 

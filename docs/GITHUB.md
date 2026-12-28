@@ -27,7 +27,7 @@ Do not commit the secret. Pass both values at build time with `--dart-define-fro
 
 Both callbacks were proven against the real GitHub on December 28, 2026 (`docs/notes/milestone-1.md`). The port has to match the registered one, so if 47823 is busy, use device flow.
 
-**Device flow** is the fallback for a computer with no browser. Show the code, open `https://github.com/login/device`, and poll no faster than GitHub says. It needs no client secret. Do not offer it by default: GitHub warns it can be used for phishing.
+**Device flow** is the fallback for a computer with no browser. Show the code, open `https://github.com/login/device`, and poll no faster than GitHub says. It needs no client secret. It is also what a build without the secret uses, so anyone can build the app from source. Do not offer it by default: GitHub warns it can be used for phishing.
 
 ## Tokens
 

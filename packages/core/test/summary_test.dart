@@ -91,7 +91,7 @@ void main() {
     expect(found.map((s) => s.id), ['ollama', 'claude']);
     expect(found.map((s) => s.sendsAway), [false, true]);
     expect(found[0].command[2], 'small:4b');
-    // The switches that take every tool away. See docs/notes/summaries.md.
+    // The switches that take every tool away. See docs/notes/milestone-3.md.
     expect(
       found[1].command,
       containsAllInOrder(['--tools', '', '--strict-mcp-config', '--safe-mode']),

@@ -14,17 +14,19 @@ Also prove, with throwaway code: both sign-in callbacks (`docs/GITHUB.md`), keyc
 
 Done when: all targets build in CI, the Linux app opens showing the right fonts and colors, and there is a short note on each risky bit.
 
-## 2. Core library
+## 2. Core library (done December 28, 2026)
 
 File format, merge, sync against GitHub using a test repo and a dev token. A small command-line tool: `nomnom save`, `list`, `sync`.
 
 Done when: every test listed in `docs/DATA.md` passes, and two local folders editing at once through a real GitHub repo end up identical.
 
-## 3. Linux app
+## 3. Linux app (built December 28, 2026)
 
 Links, tags, search, save with title fetching, edit, delete, undo, import, light and dark. Real sign-in and first-run setup. `nomnom://` links and the terminal command. Summaries.
 
 Done when: Greg can sign in from nothing, import an old export, and use it every day.
+
+What was checked and how: `docs/notes/milestone-3.md`. Still open: Greg using it with a real repo.
 
 ## 4. Android
 
@@ -44,7 +46,7 @@ Packaging, signing where it is worth it, releases on GitHub. Linux as an AppImag
 
 ## What only Greg can do
 
-- Answer the open questions in `docs/SPEC.md`
-- Before milestone 2: a private test repo with at least one commit, and a token for it (`docs/GITHUB.md`, "For early development") in `.env` as `NOMNOM_DEV_TOKEN=...`
-- Create the `nomnom-template` repo from `template-repo/` (mark it as a template)
+- Say if a choice under "Chosen while building" in `docs/SPEC.md` is wrong
+- Before anyone else can use the app: in the GitHub App's settings, make a private key (GitHub needs one to exist before the app can be installed) and delete the downloaded file. NomNom never uses it
+- Before a release: put the client secret in the repo's Actions secrets
 - Apple account, before milestone 5
