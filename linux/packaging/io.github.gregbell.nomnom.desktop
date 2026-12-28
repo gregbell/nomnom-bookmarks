@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NomNom
+GenericName=Bookmarks
+Comment=Save the good links
+Exec=nomnom %u
+Icon=io.github.gregbell.nomnom
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=io.github.gregbell.nomnom

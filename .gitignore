@@ -1,4 +1,12 @@
 secrets.json
+.env
 .dart_tool/
 build/
-.env
+.flutter-plugins-dependencies
+*.iml
+.idea/
+
+# Nix
+.direnv/
+result
+result-*

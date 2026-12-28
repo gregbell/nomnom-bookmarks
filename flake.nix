@@ -1,0 +1,139 @@
+{
+  description = "NomNom Bookmarks: toolchain and dependencies";
+
+  # nixos-unstable, because Flutter 3.50.2 or newer is needed (3.50.0 and 3.50.1
+  # generate localization code that uses deprecated delegates) and 26.11 has 3.50.1.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      inherit (nixpkgs) lib;
+
+      # Linux builds the Linux and Android apps. Macs build the Mac and iPhone apps.
+      # Windows has no Nix, so CI installs the version in .flutter-version there.
+      systems = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
+
+      eachSystem =
+        f:
+        lib.genAttrs systems (
+          system:
+          f (
+            import nixpkgs {
+              inherit system;
+              config = {
+                allowUnfree = true; # the Android SDK
+                android_sdk.accept_license = true;
+              };
+            }
+          )
+        );
+
+      # Windows CI reads .flutter-version, so it has to say what Nix provides.
+      flutterFor =
+        pkgs:
+        let
+          wanted = lib.fileContents ./.flutter-version;
+        in
+        assert lib.assertMsg (
+          pkgs.flutter.version == wanted
+        ) ".flutter-version says ${wanted}, but nixpkgs has Flutter ${pkgs.flutter.version}";
+        pkgs.flutter;
+
+      # Must match what Flutter's Gradle plugin asks for (FlutterExtension.kt).
+      androidSdk =
+        pkgs:
+        (pkgs.androidenv.composeAndroidPackages {
+          platformVersions = [ "36" ];
+          buildToolsVersions = [ "36.0.0" ];
+          includeNDK = true;
+          ndkVersions = [ "28.2.13676358" ];
+          cmakeVersions = [ "3.22.1" ];
+          includeEmulator = false;
+          includeSystemImages = false;
+        }).androidsdk;
+    in
+    {
+      devShells = eachSystem (
+        pkgs:
+        if pkgs.stdenv.hostPlatform.isLinux then
+          let
+            sdk = androidSdk pkgs;
+            sdkRoot = "${sdk}/libexec/android-sdk";
+          in
+          {
+            default = pkgs.mkShell {
+              packages = [
+                (flutterFor pkgs)
+                pkgs.jdk21_headless
+                sdk
+                # Linux desktop build and plugins
+                pkgs.pkg-config
+                pkgs.libsecret
+                # tool/make-icons.sh
+                pkgs.librsvg
+                pkgs.imagemagick
+              ];
+              FLUTTER_SUPPRESS_ANALYTICS = "true";
+              ANDROID_HOME = sdkRoot;
+              ANDROID_SDK_ROOT = sdkRoot;
+              JAVA_HOME = pkgs.jdk21_headless.home;
+              # Google's aapt2 binary does not run on NixOS. Use the patched one.
+              GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdkRoot}/build-tools/36.0.0/aapt2";
+            };
+          }
+        else
+          {
+            # No Nix compiler here: Xcode, which only Apple ships, does the building.
+            default = pkgs.mkShellNoCC {
+              FLUTTER_SUPPRESS_ANALYTICS = "true";
+              packages = [
+                (flutterFor pkgs)
+                (pkgs.ruby.withPackages (r: [ r.xcodeproj ]))
+              ];
+            };
+          }
+      );
+
+      # The Linux app. `nix run` opens it.
+      packages = lib.genAttrs [ "x86_64-linux" ] (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          id = "io.github.gregbell.nomnom";
+        in
+        {
+          default = (flutterFor pkgs).buildFlutterApplication {
+            pname = "nomnom";
+            version = "0.1.0";
+            src = lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions [
+                ./assets
+                ./lib
+                ./linux
+                ./pubspec.yaml
+                ./pubspec.lock
+              ];
+            };
+            autoPubspecLock = ./pubspec.lock;
+            postInstall = ''
+              install -Dm444 linux/packaging/${id}.desktop -t $out/share/applications
+              install -Dm444 linux/packaging/${id}.svg -t $out/share/icons/hicolor/scalable/apps
+            '';
+            meta = {
+              description = "Bookmarks with tags, kept in a GitHub repo that you own";
+              license = lib.licenses.mit;
+              mainProgram = "nomnom";
+              platforms = lib.platforms.linux;
+            };
+          };
+        }
+      );
+
+      formatter = eachSystem (pkgs: pkgs.nixfmt);
+    };
+}
