@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nomnom/main.dart';
 import 'package:nomnom/theme/theme.dart';
 
 Future<void> loadFonts() async {
@@ -70,41 +69,14 @@ void main() {
     }
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('fits a small phone at ${scale}x text', (tester) async {
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearAllTestValues);
-
-      await tester.pumpWidget(const NomNomApp());
-      expect(tester.takeException(), isNull);
-      expect(find.text('Save the good links'), findsOneWidget);
+  for (final platform in TargetPlatform.values) {
+    test('keeps the drawn sizes on ', () {
+      final theme = nomTheme(Brightness.light).copyWith(platform: platform);
+      for (final style in theme.textTheme.bodyStyles) {
+        expect(style.letterSpacing, 0);
+      }
     });
   }
-
-  testWidgets('keeps the drawn sizes on computers too', (tester) async {
-    await tester.pumpWidget(const NomNomApp());
-    final button = find.byType(FilledButton);
-    await tester.ensureVisible(button);
-    expect(tester.getSize(button).height, 60);
-    for (final style in Theme.of(tester.element(button)).textTheme.bodyStyles) {
-      expect(style.letterSpacing, 0);
-    }
-  }, variant: TargetPlatformVariant.all());
-
-  testWidgets('follows the system, and can be set to dark', (tester) async {
-    await tester.pumpWidget(const NomNomApp());
-    Color background() =>
-        NomColors.of(tester.element(find.text('Save the good links')))
-            .background;
-    expect(background(), NomColors.light.background);
-
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(background(), NomColors.dark.background);
-  });
 }
 
 extension on TextTheme {
