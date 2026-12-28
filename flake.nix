@@ -115,6 +115,7 @@
                 ./assets
                 ./lib
                 ./linux
+                ./packages/core/bin
                 ./packages/core/lib
                 ./packages/core/pubspec.yaml
                 ./pubspec.yaml
@@ -122,7 +123,12 @@
               ];
             };
             autoPubspecLock = ./pubspec.lock;
+            postBuild = ''
+              dart compile exe --packages=.dart_tool/package_config.json \
+                packages/core/bin/nomnom.dart -o build/nomnom
+            '';
             postInstall = ''
+              install -Dm555 build/nomnom $out/bin/nomnom
               install -Dm444 linux/packaging/${id}.desktop -t $out/share/applications
               install -Dm444 linux/packaging/${id}.svg -t $out/share/icons/hicolor/scalable/apps
             '';

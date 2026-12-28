@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:nomnom_core/core.dart';
+import 'package:path/path.dart' as p;
 
 const _help = '''
 NomNom Bookmarks
@@ -9,11 +10,16 @@ NomNom Bookmarks
   nomnom save <address> [--title …] [--tags a,b] [--description …]
   nomnom list [words…] [--tag a] [--tag b]
   nomnom sync
+  nomnom                       opens the app
 
 Links are saved on this computer first, then synced with your GitHub repo.
 ''';
 
 Future<void> main(List<String> args) async {
+  // The desktop starts this same command, with or without a nomnom:// link.
+  if (args.isEmpty || args.first.startsWith('nomnom:')) {
+    exit(await _openApp(args));
+  }
   final parser = ArgParser()
     ..addFlag('help', abbr: 'h', negatable: false)
     ..addCommand(
@@ -41,11 +47,23 @@ Future<void> main(List<String> args) async {
     'save' when command!.rest.length == 1 => await _save(folder, command),
     'list' => await _list(folder, command!),
     'sync' => await _sync(folder, asked: true),
-    _ => _usage(options.flag('help') || args.isEmpty),
+    _ => _usage(options.flag('help')),
   };
   // Open connections would keep the program waiting.
   await stdout.flush();
   exit(exitCode);
+}
+
+/// Starts the app, which is installed next to this command. A second start goes
+/// to the window that is already open.
+Future<int> _openApp(List<String> args) async {
+  final app = p.join(
+    p.dirname(Platform.resolvedExecutable),
+    Platform.isWindows ? 'nomnom-app.exe' : 'nomnom-app',
+  );
+  if (!File(app).existsSync()) return _usage(args.isEmpty);
+  await Process.start(app, args, mode: ProcessStartMode.detached);
+  return 0;
 }
 
 int _usage(bool asked) {
