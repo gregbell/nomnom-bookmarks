@@ -31,6 +31,7 @@ The look is in `design/screens/*.png` and, live, in `design/prototype/phone.html
 - Prefer a few well-kept packages. Say why when you add one.
 - Merge rules and the file format get thorough unit tests. Write those first.
 - Before saying a milestone is done, run `dart format`, `flutter analyze` and `flutter test`, and run the app.
+- Commit as you go, in small logical steps, with [conventional commit](https://www.conventionalcommits.org) messages.
 - Check current docs for Flutter, plugins and GitHub before relying on memory. Items marked **Test this first** are not confirmed.
 
 ## Ask Greg before

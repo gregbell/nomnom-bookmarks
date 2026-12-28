@@ -1,10 +1,12 @@
 # Build plan
 
-One milestone at a time. Stop at the end of each, show Greg what works, and wait for him.
+One milestone after another. Since December 28, 2026, Greg wants the whole app built without stopping after each one, and without manual tests for him to do. Prove things with automated tests, and say plainly what could not be proven that way.
 
 As of late December 2026 the latest stable Flutter is 3.50.4 (Dart 3.14.4). The project uses what Nix has, 3.50.3 (Dart 3.14.3). In 3.50 the Material and Cupertino libraries bundled with Flutter were deprecated in favor of the separate `material_ui` and `cupertino_ui` packages, so many tutorials and older packages are out of date. Check the current migration notes first.
 
-## 1. Skeleton and risky bits
+## 1. Skeleton and risky bits (done December 28, 2026)
+
+What the risky bits showed is in `docs/notes/milestone-1.md`.
 
 Flutter project with Linux, Android, iPhone, Mac and Windows targets. Theme, fonts and icon in place. GitHub Actions builds every target on each push, including an **unsigned** iPhone build on a Mac runner. Greg has no Mac, so this has to work from the start.
 
@@ -38,9 +40,11 @@ Done when: the app is on Greg's phone through TestFlight.
 
 ## 6. Mac and Windows
 
-Packaging, signing where it is worth it, releases on GitHub. Linux as AppImage or Flatpak.
+Packaging, signing where it is worth it, releases on GitHub. Linux as an AppImage and a Nix package. Not Flatpak: its sandbox keeps the app from running the user's own summary command.
 
 ## What only Greg can do
 
+- Answer the open questions in `docs/SPEC.md`
+- Before milestone 2: a private test repo with at least one commit, and a token for it (`docs/GITHUB.md`, "For early development") in `.env` as `NOMNOM_DEV_TOKEN=...`
 - Create the `nomnom-template` repo from `template-repo/` (mark it as a template)
 - Apple account, before milestone 5
