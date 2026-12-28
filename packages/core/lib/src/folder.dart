@@ -46,8 +46,21 @@ class Folder {
         if (identical(next, now)) return now;
         trace?.call('save');
         await _writeFiles(Directory(p.join(inUse, 'current')), next.files);
+        await _file('changed').writeAsString('${DateTime.now()}');
         return next;
       });
+
+  /// Fires after any program has changed the links. Computers only: a phone has
+  /// no second program.
+  Stream<void> get changes {
+    dir.createSync(recursive: true);
+    return dir.watch().where(
+      (event) =>
+          const {'changed', 'state'}.contains(p.basename(event.path)) ||
+          event is FileSystemMoveEvent &&
+              p.basename(event.destination ?? '') == 'state',
+    );
+  }
 
   Future<(Library, Base)> loadWithBase() => _locked(() async {
     final (current, base, _) = await _read();

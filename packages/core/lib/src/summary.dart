@@ -146,7 +146,11 @@ class SummaryProblem implements Exception {
 
 /// A summary that is being made.
 class SummaryRun {
-  SummaryRun._(this.result, this._stop);
+  SummaryRun(this.result, this._stop);
+
+  /// Stands in until the page has been read and the real one starts.
+  static final waiting = SummaryRun(Completer<String>().future, () {});
+
   final Future<String> result;
   final void Function() _stop;
   void cancel() => _stop();
@@ -210,7 +214,7 @@ SummaryRun summarize(
     }
   }
 
-  return SummaryRun._(run(), () => stop('Stopped'));
+  return SummaryRun(run(), () => stop('Stopped'));
 }
 
 String _tidy(String text) {

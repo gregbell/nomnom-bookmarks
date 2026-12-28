@@ -73,4 +73,11 @@ void main() {
     File('${temp.path}/settings.json').writeAsStringSync('{');
     expect(await folder.settings(), isEmpty);
   });
+
+  test('hears about changes from another program', () async {
+    final heard = folder.changes.first;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await Folder(temp).edit((l) => l.put([link(1)]));
+    await heard.timeout(const Duration(seconds: 5));
+  });
 }
