@@ -57,6 +57,16 @@ Future<void> main(List<String> args) async {
 /// Starts the app, which is installed next to this command. A second start goes
 /// to the window that is already open.
 Future<int> _openApp(List<String> args) async {
+  if (Platform.isMacOS) {
+    // This command is in NomNom.app/Contents/Helpers.
+    final bundle = p.dirname(
+      p.dirname(
+        p.dirname(File(Platform.resolvedExecutable).resolveSymbolicLinksSync()),
+      ),
+    );
+    if (p.extension(bundle) != '.app') return _usage(args.isEmpty);
+    return (await Process.run('open', ['-a', bundle, ...args])).exitCode;
+  }
   final app = p.join(
     p.dirname(Platform.resolvedExecutable),
     Platform.isWindows ? 'nomnom-app.exe' : 'nomnom-app',
