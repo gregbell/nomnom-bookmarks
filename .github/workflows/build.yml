@@ -32,7 +32,7 @@ jobs:
         run: |
           nix develop --command bash -euo pipefail -c '
             flutter pub get --enforce-lockfile
-            dart format --output=none --set-exit-if-changed lib test spike packages
+            dart format --output=none --set-exit-if-changed lib test packages
             flutter analyze
             flutter test
           '
@@ -49,11 +49,6 @@ jobs:
           nix develop --command
           nix shell --inputs-from . nixpkgs#gnome-keyring nixpkgs#dbus
           --command ./tool/test-keyring.sh
-      - name: Sign-in script against a fake GitHub
-        run: >
-          nix develop --command
-          nix shell --inputs-from . nixpkgs#desktop-file-utils nixpkgs#glib nixpkgs#curl
-          --command ./spike/signin/self-test.sh
       - name: Linux app
         run: nix build --print-build-logs
       - name: Android app

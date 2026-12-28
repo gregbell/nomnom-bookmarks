@@ -1,6 +1,6 @@
 # Milestone 1: what the risky bits showed
 
-December 28, 2026. The code is in `spike/`, and is not part of the app.
+December 28, 2026. The code was in `spike/`. The sign-in and keychain parts are gone now that the app does the same: see commit `36f98e1` for them.
 
 ## Sign-in callbacks: both work
 
