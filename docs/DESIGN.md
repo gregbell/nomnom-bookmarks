@@ -19,7 +19,7 @@ Open `design/prototype/phone.html`. Add `?start=links|tags|save|link|settings|sh
 
 Brand: ink `#24122E`, mango `#FFB627`, tongue `#FF6F7D`. The save button is mango in both themes. Text on any tag color is always ink.
 
-**Tag colors**, in order: `#FFBE3D` `#8FCBFF` `#B9A5FF` `#FF9088` `#7EDDB8` `#FFB3DC` `#C3E261`. A tag's color is the sum of its UTF-16 code units, mod 7, so it is the same on every device with nothing to store. The prototype's sample tags were colored by hand, so the app's colors will differ. A link's tile uses its first tag's color.
+**Tag colors**, in order: `#FFBE3D` `#8FCBFF` `#B9A5FF` `#FF9088` `#7EDDB8` `#FFB3DC` `#C3E261`. A tag's color is the sum of its UTF-16 code units, mod 7, so it is the same on every device with nothing to store. The prototype's sample tags were colored by hand, so the app's colors will differ. A link's tile uses its first tag's color. Tags are stored and shown in alphabetical order, so that is the first in the alphabet, not the first one typed as in the prototype.
 
 ## Type
 
@@ -40,6 +40,7 @@ The prototype has fixed positions for 16 sample tags. The app has to work it out
 - Pack largest first, each as close to the center as it fits with a 4 px gap, favoring tall over wide. When it is taller than the screen, scroll vertically.
 - Order by count, then name, and lay out from the full set of tags, not the filtered one. Bubbles must not jump around when a filter changes.
 - Past 60 tags, show the top 60 and a "Show all tags" button that opens a plain list.
+- Bubbles have fixed sizes, so text cannot grow much inside them. When the system text size is above 130%, show the plain tag list instead.
 - For screen readers, a bubble is a toggle button reading "essay, 4 links".
 
 ## Wording
