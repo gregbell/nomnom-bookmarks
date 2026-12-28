@@ -28,6 +28,13 @@ Inside Flatpak or Snap the package can fall back to an encrypted file, which `do
 
 The package is a Flutter plugin, so a plain Dart `nomnom` command cannot use it. Decide in milestone 3 whether the command hands its work to the app, or both talk to the keyring over D-Bus.
 
-## iPhone share extension by script: waiting for a Mac
+## iPhone share extension by script: works
 
-The script adds the extension to the Xcode project, and runs on Linux too. Whether the result builds is waiting for a GitHub Mac runner.
+A Ruby script adds the extension to the Xcode project, and GitHub's Mac builds it unsigned (`spike/share_extension/`). The extension ends up inside the app with a matching version number. The script runs on Linux too, so nobody has to open Xcode.
+
+- The extension has to be embedded before Flutter's "Thin Binary" step, or Xcode is known to report a dependency cycle. The script does this.
+- **Not tested: the shared inbox.** The app and the extension share files through an App Group, which needs a signed build and so Greg's Apple account. The extension has not been run, on a phone or in a simulator.
+
+## Mac machines on GitHub can be scarce
+
+On this day several Mac jobs were cancelled after waiting 15 minutes, with "not acquired by Runner". That is a shortage at GitHub, not a broken build. Rerun the job.

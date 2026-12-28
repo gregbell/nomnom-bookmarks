@@ -4,7 +4,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Files copied out of the Nix store are read-only.
+trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 git -C "$here/../.." archive HEAD | tar x -C "$work"
 cp -R "$here/ShareExtension" "$work/ios/"
 ruby "$here/add_share_extension.rb" "$work"
