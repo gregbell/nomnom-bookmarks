@@ -433,6 +433,12 @@ void main() {
       await app.tap(says('Delete'));
       expect(find.text('Crafting Interpreters'), findsNothing);
       expect(find.text('Link deleted'), findsOneWidget);
+
+      await app.tap(says('All links, 3'));
+      await app.tap(find.text('The Zen of Erlang').first);
+      await app.tap(says('Delete'));
+      // The next one down, not back to the top.
+      expect(find.text('Boring Technology'), findsNWidgets(2));
     });
   });
 

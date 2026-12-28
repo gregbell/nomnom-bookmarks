@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -83,6 +84,20 @@ class _HomeState extends State<Home> {
   }
 
   final _selected = GlobalKey();
+  int _at = 0;
+
+  /// The panel shows something from the list. After a delete that is the next
+  /// link, and after a new filter the first.
+  void _keepOpen(Nom nom) {
+    final at = nom.shown.indexWhere((l) => l.id == _open);
+    if (at >= 0) {
+      _at = at;
+    } else {
+      final deleted = _open != null && nom.byId(_open!) == null;
+      _at = deleted ? min(_at, nom.shown.length - 1) : 0;
+      _open = nom.shown.elementAtOrNull(max(_at, 0))?.id;
+    }
+  }
 
   void _openSelected() {
     final link = _open == null ? null : NomScope.read(context).byId(_open!);
@@ -313,10 +328,7 @@ class _HomeState extends State<Home> {
 
   Widget _computer(Nom nom, Columns columns) {
     final three = columns == Columns.three;
-    // The panel shows something from the list, also after a filter or a delete.
-    if (three && !nom.shown.any((l) => l.id == _open)) {
-      _open = nom.shown.firstOrNull?.id;
-    }
+    if (three) _keepOpen(nom);
     return SafeArea(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
