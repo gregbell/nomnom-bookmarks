@@ -28,9 +28,9 @@ Done when: Greg can sign in from nothing, import an old export, and use it every
 
 What was checked and how: `docs/notes/milestone-3.md`. Still open: Greg using it with a real repo.
 
-## 4. Android
+## 4. Android (built December 28, 2026)
 
-Phone layout matching the screens, share menu, on-device summaries where supported.
+Phone layout matching the screens, share menu. No summaries (`docs/notes/milestone-4.md`).
 
 Done when: sharing a page from the browser takes two taps, works offline, and syncs later.
 
@@ -49,4 +49,5 @@ Packaging, signing where it is worth it, releases on GitHub. Linux as an AppImag
 - Say if a choice under "Chosen while building" in `docs/SPEC.md` is wrong
 - Before anyone else can use the app: in the GitHub App's settings, make a private key (GitHub needs one to exist before the app can be installed) and delete the downloaded file. NomNom never uses it
 - Before a release: put the client secret in the repo's Actions secrets
+- Before an Android release: make a signing key and keep a copy safe (`android/key.properties.example`). Updates only install over an app signed with the same key
 - Apple account, before milestone 5

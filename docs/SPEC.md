@@ -48,7 +48,7 @@ Off unless the device can do it. The button is hidden when nothing is available.
 | --- | --- |
 | Computer | A command the user picks in Settings: Claude Code, Ollama, or their own. The app detects which are installed |
 | iPhone | Apple's on-device model, where supported |
-| Android | Google's on-device model (ML Kit GenAI), where supported |
+| Android | Nothing yet. Google's on-device kit reports usage to Google (`docs/notes/milestone-4.md`) |
 
 - The app extracts readable text, trims it to what the model can take, and passes it on standard input. Never put page text or the URL into a shell string. Start the command with an argument list.
 - Run coding agents with **all tools off**, in an empty temporary folder. A page could contain instructions meant for the agent. Check each command's current help for the right flag, and leave that agent out if it cannot be done.
@@ -73,6 +73,7 @@ Greg asked to keep going without stopping, so the suggested answers became the b
 3. A link saved offline gets its real title once online, if the title is still the host that the app filled in. The description is filled in only if it is empty.
 4. On import, each browser folder name becomes a tag, except the browser's own, such as "Bookmarks bar".
 5. Codex is left out of the summary tools. It cannot run with all its tools off (`docs/notes/milestone-3.md`). People can still set it as their own command.
+6. Android has no summaries. Google's kit keeps the text on the phone but sends usage metrics to Google, with no documented way to turn that off. That breaks the rule against analytics.
 
 ## Decided
 
