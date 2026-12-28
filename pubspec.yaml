@@ -21,6 +21,8 @@ dependencies:
   file_selector: ^1.1.0
   # Where phones and Mac keep an app's files.
   path_provider: ^2.1.7
+  # The folder an iPhone app shares with its share sheet. Part of path_provider.
+  path_provider_foundation: ^2.6.1
   # The keychain on phones, Mac and Windows. Linux has its own code in the core.
   flutter_secure_storage: ^11.2.0
   # Draws the icons from the design without a whole SVG library.

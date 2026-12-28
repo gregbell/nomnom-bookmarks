@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:nomnom/app.dart';
 import 'package:nomnom/platform/summaries.dart';
-import 'package:nomnom/state/nom.dart';
 import 'package:nomnom/share.dart';
+import 'package:nomnom/state/nom.dart';
 import 'package:nomnom/state/setup.dart';
 import 'package:nomnom/ui/open.dart';
 import 'package:nomnom_core/core.dart';
@@ -85,6 +85,7 @@ class TestApp {
     void Function(FakeGitHub hub)? before,
     Stream<Incoming>? incoming,
     Incoming? shared,
+    List<Map<String, Object?>> inbox = const [],
     bool browser = true,
     String clientSecret = FakeGitHub.clientSecret,
   }) async {
@@ -135,11 +136,13 @@ class TestApp {
           ),
         ),
         fetcher: fake,
+        inbox: Inbox(Directory('${dir.path}/shared')),
         syncDelay: const Duration(milliseconds: 50),
       );
       final setup = Setup(nom, useAppLink: true, open: openPage);
       app = TestApp._(tester, hub, dir, nom, setup, opened);
       app.web = fake;
+      app.share(inbox);
       await nom.start();
     });
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -169,6 +172,15 @@ class TestApp {
   }
 
   late final FakePages web;
+
+  /// Does what the iPhone's share sheet does after a tap on Save.
+  void share(List<Map<String, Object?>> links) {
+    for (final (i, link) in links.indexed) {
+      File('${dir.path}/shared/inbox/$i.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode(link));
+    }
+  }
 
   /// Does what the browser does on GitHub's sign-in page, and comes back.
   Future<void> signInOnGitHub() async {

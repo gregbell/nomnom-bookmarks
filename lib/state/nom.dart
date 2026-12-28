@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:nomnom_core/core.dart';
 
@@ -33,6 +35,7 @@ class Nom extends ChangeNotifier {
     required this.folder,
     required this.account,
     PageFetcher? fetcher,
+    this.inbox,
     this.watchFolder = false,
     this.syncAtStart = true,
     this.syncDelay = const Duration(seconds: 3),
@@ -43,6 +46,9 @@ class Nom extends ChangeNotifier {
   final Folder folder;
   final Account account;
   final PageFetcher fetcher;
+
+  /// iPhone: where the share sheet leaves links.
+  final Inbox? inbox;
   final Duration syncDelay;
   final DateTime Function() _clock;
 
@@ -60,10 +66,12 @@ class Nom extends ChangeNotifier {
 
   Future<void> start() async {
     _settings = await folder.settings();
+    await _emptyInbox();
     _saved = await folder.load();
     if (lookingAround) _samples = sampleLinks(now);
     ready = true;
     _recount();
+    _offerTags();
     if (watchFolder) {
       _watching = folder.changes.listen((_) {
         _reload?.cancel();
@@ -77,8 +85,34 @@ class Nom extends ChangeNotifier {
 
   /// Back in front. A link may have been saved from another app meanwhile.
   Future<void> resume() async {
+    await _emptyInbox();
     await _show(await folder.load());
     await syncNow();
+  }
+
+  Future<void> _emptyInbox() async {
+    try {
+      final untitled = await inbox?.collect(folder) ?? const [];
+      if (untitled.isEmpty) return;
+      await _set('untitled', {..._untitled, ...untitled}.toList());
+    } on FileSystemException {
+      // They are still in the inbox. Next time, then.
+    }
+  }
+
+  List<String>? _offered;
+
+  /// The share sheet cannot see the links, so it is told which tags there are.
+  void _offerTags() {
+    final tags = [
+      for (final t in countTags(_saved.links.values).take(100)) t.tag,
+    ];
+    if (inbox == null || listEquals(tags, _offered)) return;
+    try {
+      inbox!.offer(_offered = tags);
+    } on FileSystemException {
+      _offered = null; // only suggestions
+    }
   }
 
   StreamSubscription<void>? _watching;
@@ -188,6 +222,7 @@ class Nom extends ChangeNotifier {
   Future<void> _show(Library library) async {
     _saved = library;
     _recount();
+    _offerTags();
   }
 
   void _recount() {

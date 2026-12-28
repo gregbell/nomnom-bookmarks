@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -373,6 +374,56 @@ void main() {
       await app.tap(says('Close'));
       expect(app.left, isTrue);
       expect(app.nom.all, hasLength(4));
+    });
+
+    testWidgets('iPhone: what the share sheet left is there and syncs', (
+      tester,
+    ) async {
+      final app = await TestApp.start(
+        tester,
+        links: someLinks,
+        inbox: [
+          {'url': 'https://example.org/one', 'title': 'Shared before'},
+        ],
+      );
+      expect(find.text('Shared before'), findsOneWidget);
+      expect(app.remote.find('https://example.org/one'), isNotNull);
+      final tags = File('${app.dir.path}/shared/tags.json');
+      expect(jsonDecode(tags.readAsStringSync()), contains('essay'));
+
+      // The app was in the back while someone shared a page without a title.
+      app.share([
+        {
+          'url': 'https://example.org/two',
+          'tags': ['fresh'],
+        },
+      ]);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await app.until(
+        () =>
+            app.nom.byAddress('https://example.org/two')?.title !=
+                'example.org' &&
+            app.remote.find('https://example.org/two') != null,
+      );
+      expect(jsonDecode(tags.readAsStringSync()), contains('fresh'));
+    });
+
+    test("iPhone: Apple's model gets less text when it says no", () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final asked = <int>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('nomnom/summary'), (
+            call,
+          ) async {
+            final text = (call.arguments as Map)['text'] as String;
+            asked.add(text.length);
+            if (text.length > 3000) throw PlatformException(code: 'failed');
+            return ' Short. ';
+          });
+      expect(await phoneSummary.start('a' * 20000).result, 'Short.');
+      expect(asked, [9000, 2500]);
     });
 
     test('shared text', () {

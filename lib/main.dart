@@ -29,6 +29,7 @@ Future<void> main() async {
       store: await openStore(),
       signIn: signInForThisBuild(),
     ),
+    inbox: await openInbox(),
     watchFolder: isComputerNow,
   );
   final setup = Setup(
