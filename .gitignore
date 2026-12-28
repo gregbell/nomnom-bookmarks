@@ -11,3 +11,7 @@ build/
 .direnv/
 result
 result-*
+
+# Packed apps
+/NomNom-*.zip
+/NomNom-*.ipa
