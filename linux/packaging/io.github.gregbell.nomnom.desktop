@@ -8,3 +8,4 @@ Icon=io.github.gregbell.nomnom
 Terminal=false
 Categories=Network;Utility;
 StartupWMClass=io.github.gregbell.nomnom
+MimeType=x-scheme-handler/nomnom;
