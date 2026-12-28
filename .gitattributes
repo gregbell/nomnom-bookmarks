@@ -1,0 +1,4 @@
+# The bookmark files and their tests compare bytes, on Windows too.
+* text=auto eol=lf
+*.png binary
+*.ttf binary

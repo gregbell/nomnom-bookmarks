@@ -32,7 +32,9 @@ Future<void> main() async {
       // Both at the same moment, so GitHub has to refuse one of them.
       await Future.wait(devices.map(syncOnce));
       await devices[0].folder.load();
-      stdout.writeln('Round $round: both pushed after ${watch.elapsed.inSeconds} s');
+      stdout.writeln(
+        'Round $round: both pushed after ${watch.elapsed.inSeconds} s',
+      );
     }
     for (final device in [...devices, ...devices]) {
       await syncOnce(device);
@@ -52,7 +54,9 @@ Future<void> main() async {
       stderr.writeln('DIFFERENT\n$one\n$two\n$three');
       exit(1);
     }
-    stdout.writeln('Both folders and a fresh copy are identical: $links links.');
+    stdout.writeln(
+      'Both folders and a fresh copy are identical: $links links.',
+    );
     exit(0);
   } finally {
     temp.deleteSync(recursive: true);

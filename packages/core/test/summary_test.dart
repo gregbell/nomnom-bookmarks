@@ -1,3 +1,6 @@
+@TestOn('posix')
+library;
+
 import 'dart:io';
 
 import 'package:nomnom_core/core.dart';
