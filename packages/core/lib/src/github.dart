@@ -72,8 +72,8 @@ class GitHub {
   /// The current access token, or null when signed out.
   final Future<String?> Function() token;
 
-  /// Gets a new token after GitHub refused the current one, or null.
-  final Future<String?> Function()? refresh;
+  /// Gets a new token after GitHub refused one, or null when signed out.
+  final Future<String?> Function(String refused)? refresh;
   final String api;
   final Duration timeout;
   final HttpClient _client;
@@ -93,7 +93,7 @@ class GitHub {
     if (key == null) throw const SignedOut();
     var answer = await _once(method, path, key, body, headers);
     if (answer.status == 401) {
-      key = await refresh?.call();
+      key = await refresh?.call(key);
       if (key == null) throw const SignedOut();
       answer = await _once(method, path, key, body, headers);
       if (answer.status == 401) throw const SignedOut();
