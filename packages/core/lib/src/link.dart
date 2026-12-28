@@ -164,6 +164,13 @@ DateTime wholeSeconds(DateTime time) => DateTime.fromMillisecondsSinceEpoch(
   isUtc: true,
 );
 
+/// The time for a change made [now]. A later edit has to look later than [last],
+/// even when this device's clock runs behind.
+DateTime laterThan(DateTime last, DateTime now) =>
+    wholeSeconds(now).isAfter(last)
+    ? now
+    : last.add(const Duration(seconds: 1));
+
 /// `2026-12-27T18:04:11Z`
 String stamp(DateTime time) =>
     '${time.toUtc().toIso8601String().substring(0, 19)}Z';

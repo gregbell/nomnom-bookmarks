@@ -13,6 +13,7 @@ export 'src/account.dart';
 export 'src/bubbles.dart';
 export 'src/find.dart';
 export 'src/import.dart';
+export 'src/inbox.dart';
 export 'src/page.dart';
 export 'src/secret_service.dart';
 export 'src/sign_in.dart';

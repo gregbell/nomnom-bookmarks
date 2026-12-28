@@ -39,7 +39,7 @@ extension Saving on Folder {
         return links;
       }
       saved = next.copyWith(
-        updated: was == null ? now : _after(was.updated, now),
+        updated: was == null ? now : laterThan(was.updated, now),
       );
       return links.put([saved]);
     });
@@ -61,12 +61,7 @@ extension Saving on Folder {
     );
     if (next == link) return links;
     return links.put([
-      next.copyWith(updated: _after(link.updated, DateTime.now())),
+      next.copyWith(updated: laterThan(link.updated, DateTime.now())),
     ]);
   });
 }
-
-/// A later edit has to look later, even when this device's clock runs behind.
-DateTime _after(DateTime last, DateTime now) => wholeSeconds(now).isAfter(last)
-    ? now
-    : last.add(const Duration(seconds: 1));
