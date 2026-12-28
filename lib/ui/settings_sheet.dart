@@ -47,7 +47,7 @@ class _Settings extends StatelessWidget {
         ),
         _Summaries(nom),
         SettingsRow(
-          title: 'Colors',
+          title: 'Dark mode',
           below: Choice(
             options: const {
               Look.system: 'System',

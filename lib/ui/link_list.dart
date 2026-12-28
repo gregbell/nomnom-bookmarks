@@ -116,7 +116,7 @@ class _Empty extends StatelessWidget {
                   style: style.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(
-                  'Save your first one with the + button, or bring your old links in from Settings.',
+                  'Save your first one, or bring your old links in from Settings.',
                   style: quiet,
                 ),
               ],

@@ -370,7 +370,7 @@ class _SetupStepsState extends State<SetupSteps> {
                 'Use GitHub’s own form instead',
                 () => openPage(setup.newRepoPage),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             _Check(setup),
             if (setup.others.isNotEmpty) ..._existing(setup, text),
           ],
