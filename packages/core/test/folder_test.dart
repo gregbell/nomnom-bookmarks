@@ -1,0 +1,76 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:nomnom_core/core.dart';
+import 'package:test/test.dart';
+
+import 'helpers.dart';
+
+void main() {
+  late Directory temp;
+  late Folder folder;
+  setUp(() {
+    temp = Directory.systemTemp.createTempSync('nomnom-test-');
+    folder = Folder(temp);
+  });
+  tearDown(() => temp.deleteSync(recursive: true));
+
+  test('links are there after a restart', () async {
+    await folder.edit((l) => l.put([link(1), link(2)]));
+    expect(text(await Folder(temp).load()), text(library([link(1), link(2)])));
+  });
+
+  test('many saves at once inside one program all stay', () async {
+    await Future.wait([
+      for (var i = 0; i < 30; i++) folder.edit((l) => l.put([link(i)])),
+    ]);
+    expect((await folder.load()).links, hasLength(30));
+  });
+
+  test('two programs saving at the same moment keep every link', () async {
+    final runs = await Future.wait([
+      for (final name in ['app', 'command'])
+        Process.run(Platform.resolvedExecutable, [
+          'run',
+          'test/programs/save_many.dart',
+          temp.path,
+          name,
+        ]),
+    ]);
+    for (final run in runs) {
+      expect(run.exitCode, 0, reason: '${run.stderr}');
+    }
+    final links = (await folder.load()).links.values;
+    expect(links.map((l) => l.url).toSet(), hasLength(80));
+  });
+
+  test(
+    'only one sync runs at a time, and saving does not wait for it',
+    () async {
+      final slow = Completer<void>();
+      final first = folder.sync(() => slow.future.then((_) => 'first'));
+      expect(await folder.sync(() async => 'second'), isNull);
+      await folder.edit((l) => l.put([link(1)]));
+      final third = folder.syncWhenFree(() async => 'third');
+      slow.complete();
+      expect(await first, 'first');
+      expect(await third, 'third');
+    },
+  );
+
+  test('a failed change gives the lock back', () async {
+    await expectLater(
+      folder.edit((_) => throw StateError('oops')),
+      throwsStateError,
+    );
+    await folder.edit((l) => l.put([link(1)]));
+    expect((await folder.load()).links, hasLength(1));
+  });
+
+  test('settings survive, and a broken settings file is not the end', () async {
+    await folder.changeSettings((s) => s['theme'] = 'dark');
+    expect((await folder.settings())['theme'], 'dark');
+    File('${temp.path}/settings.json').writeAsStringSync('{');
+    expect(await folder.settings(), isEmpty);
+  });
+}

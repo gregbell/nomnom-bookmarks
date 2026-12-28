@@ -1,0 +1,324 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+/// Why GitHub could not be used just now. Links are safe on this device in
+/// every one of these cases.
+sealed class GitHubProblem implements Exception {
+  const GitHubProblem();
+}
+
+class Offline extends GitHubProblem {
+  const Offline();
+  @override
+  String toString() => 'GitHub could not be reached';
+}
+
+class SignedOut extends GitHubProblem {
+  const SignedOut();
+  @override
+  String toString() => 'The GitHub sign-in has ended';
+}
+
+class NoAccess extends GitHubProblem {
+  const NoAccess(this.what);
+  final String what;
+  @override
+  String toString() => 'NomNom cannot open $what';
+}
+
+class TooManyRequests extends GitHubProblem {
+  const TooManyRequests(this.until);
+  final DateTime until;
+  @override
+  String toString() => 'GitHub asked NomNom to wait';
+}
+
+class GitHubTrouble extends GitHubProblem {
+  const GitHubTrouble(this.status, this.what);
+  final int status;
+  final String what;
+  @override
+  String toString() => 'GitHub answered $status to $what';
+}
+
+/// The bookmarks repo is from a newer version of the app.
+class NewerFormat extends GitHubProblem {
+  const NewerFormat(this.format);
+  final int format;
+  @override
+  String toString() => 'The bookmarks repo uses format $format';
+}
+
+typedef Answer = ({
+  int status,
+  Object? json,
+  Uint8List bytes,
+  HttpHeaders headers,
+});
+
+/// Calls GitHub's API with one person's token.
+class GitHub {
+  GitHub({
+    required this.token,
+    this.refresh,
+    String? api,
+    HttpClient? client,
+    this.timeout = const Duration(seconds: 30),
+  }) : api = api ?? 'https://api.github.com',
+       _client = client ?? HttpClient();
+
+  /// The current access token, or null when signed out.
+  final Future<String?> Function() token;
+
+  /// Gets a new token after GitHub refused the current one, or null.
+  final Future<String?> Function()? refresh;
+  final String api;
+  final Duration timeout;
+  final HttpClient _client;
+
+  void close() => _client.close(force: true);
+
+  /// Sends a request. Answers with a status in [allow] come back as they are,
+  /// and every other failure becomes a [GitHubProblem].
+  Future<Answer> send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String> headers = const {},
+    Set<int> allow = const {},
+  }) async {
+    var key = await token();
+    if (key == null) throw const SignedOut();
+    var answer = await _once(method, path, key, body, headers);
+    if (answer.status == 401) {
+      key = await refresh?.call();
+      if (key == null) throw const SignedOut();
+      answer = await _once(method, path, key, body, headers);
+      if (answer.status == 401) throw const SignedOut();
+    }
+    final status = answer.status;
+    if (status < 300 || allow.contains(status)) return answer;
+    final wait = _waitUntil(answer);
+    if (wait != null) throw TooManyRequests(wait);
+    if (status == 403 || status == 404) throw NoAccess(path);
+    throw GitHubTrouble(status, '$method $path');
+  }
+
+  Future<Answer> _once(
+    String method,
+    String path,
+    String key,
+    Object? body,
+    Map<String, String> headers,
+  ) async {
+    try {
+      final request = await _client
+          .openUrl(method, Uri.parse('$api$path'))
+          .timeout(timeout);
+      request.followRedirects = method == 'GET';
+      request.headers
+        ..set('Accept', 'application/vnd.github+json')
+        ..set('X-GitHub-Api-Version', '2022-11-28')
+        ..set('User-Agent', 'NomNom-Bookmarks')
+        ..set('Authorization', 'Bearer $key');
+      headers.forEach(request.headers.set);
+      if (body != null) {
+        request.headers.contentType = ContentType.json;
+        request.add(utf8.encode(jsonEncode(body)));
+      }
+      final response = await request.close().timeout(timeout);
+      final bytes = await _all(response).timeout(timeout);
+      final isJson =
+          response.headers.contentType?.subType.contains('json') ?? false;
+      return (
+        status: response.statusCode,
+        json: isJson && bytes.isNotEmpty
+            ? jsonDecode(utf8.decode(bytes))
+            : null,
+        bytes: bytes,
+        headers: response.headers,
+      );
+    } on IOException {
+      throw const Offline();
+    } on TimeoutException {
+      throw const Offline();
+    }
+  }
+
+  DateTime? _waitUntil(Answer answer) {
+    if (answer.status != 403 && answer.status != 429) return null;
+    final now = DateTime.now();
+    final after = int.tryParse(answer.headers.value('retry-after') ?? '');
+    if (after != null) return now.add(Duration(seconds: after));
+    if (answer.headers.value('x-ratelimit-remaining') == '0') {
+      final reset = int.tryParse(
+        answer.headers.value('x-ratelimit-reset') ?? '',
+      );
+      if (reset != null) {
+        return DateTime.fromMillisecondsSinceEpoch(reset * 1000);
+      }
+    }
+    return answer.status == 429 ? now.add(const Duration(minutes: 1)) : null;
+  }
+}
+
+Future<Uint8List> _all(Stream<List<int>> stream) async {
+  final out = BytesBuilder(copy: false);
+  await stream.forEach(out.add);
+  return out.takeBytes();
+}
+
+/// One bookmarks repo.
+class Repo {
+  Repo(this.github, {required this.name, this.branch = 'main'});
+
+  final GitHub github;
+
+  /// `owner/name`
+  final String name;
+  final String branch;
+
+  String? _etag, _head;
+  final _roots = <String, List<Map<String, dynamic>>>{};
+  final _rootShas = <String, String>{};
+
+  /// The newest commit on the branch.
+  Future<String> head() async {
+    final answer = await github.send(
+      'GET',
+      '/repos/$name/git/ref/heads/${_escape(branch)}',
+      headers: {'If-None-Match': ?_etag},
+      allow: {304},
+    );
+    if (answer.status == 304) return _head!;
+    _etag = answer.headers.value('etag');
+    return _head = ((answer.json as Map)['object'] as Map)['sha'] as String;
+  }
+
+  Future<List<Map<String, dynamic>>> _root(String commit) async {
+    final known = _roots[commit];
+    if (known != null) return known;
+    final tree = await _tree(commit);
+    _roots.clear();
+    _rootShas
+      ..clear()
+      ..[commit] = tree.$1;
+    return _roots[commit] = tree.$2;
+  }
+
+  Future<(String, List<Map<String, dynamic>>)> _tree(String sha) async {
+    final json =
+        (await github.send('GET', '/repos/$name/git/trees/$sha')).json as Map;
+    return (
+      json['sha'] as String,
+      (json['tree'] as List).cast<Map<String, dynamic>>(),
+    );
+  }
+
+  /// Year files at [commit]: path to blob sha.
+  Future<Map<String, String>> yearFiles(String commit) async {
+    final folder = (await _root(commit))
+        .where((e) => e['path'] == 'bookmarks' && e['type'] == 'tree')
+        .firstOrNull;
+    if (folder == null) return {};
+    final (_, entries) = await _tree(folder['sha'] as String);
+    return {
+      for (final entry in entries)
+        if (entry['type'] == 'blob')
+          'bookmarks/${entry['path']}': entry['sha'] as String,
+    };
+  }
+
+  /// The number in `nomnom.json`, or null when that file is not there.
+  Future<int?> format(String commit) async {
+    final entry = (await _root(commit))
+        .where((e) => e['path'] == 'nomnom.json' && e['type'] == 'blob')
+        .firstOrNull;
+    if (entry == null) return null;
+    try {
+      final json = jsonDecode(utf8.decode(await blob(entry['sha'] as String)));
+      return (json as Map)['format'] as int;
+    } on GitHubProblem {
+      rethrow;
+    } catch (_) {
+      return 1; // Unreadable, so nothing says it is newer.
+    }
+  }
+
+  Future<Uint8List> blob(String sha) async => (await github.send(
+    'GET',
+    '/repos/$name/git/blobs/$sha',
+    headers: {'Accept': 'application/vnd.github.raw+json'},
+  )).bytes;
+
+  /// Makes a commit on top of [parent] without moving the branch. A null value
+  /// in [changes] deletes that file.
+  Future<String> commit({
+    required String parent,
+    required Map<String, List<int>?> changes,
+    required String message,
+  }) async {
+    await _root(parent);
+    final tree = [
+      for (final MapEntry(key: path, value: bytes) in changes.entries)
+        {
+          'path': path,
+          'mode': '100644',
+          'type': 'blob',
+          'sha': bytes == null ? null : await _upload(bytes),
+        },
+    ];
+    final made = await github.send(
+      'POST',
+      '/repos/$name/git/trees',
+      body: {'base_tree': _rootShas[parent], 'tree': tree},
+    );
+    final commit = await github.send(
+      'POST',
+      '/repos/$name/git/commits',
+      body: {
+        'message': message,
+        'tree': (made.json as Map)['sha'],
+        'parents': [parent],
+      },
+    );
+    return (commit.json as Map)['sha'] as String;
+  }
+
+  Future<String> _upload(List<int> bytes) async {
+    final answer = await github.send(
+      'POST',
+      '/repos/$name/git/blobs',
+      body: {'content': base64.encode(bytes), 'encoding': 'base64'},
+    );
+    return (answer.json as Map)['sha'] as String;
+  }
+
+  /// Moves the branch to [commit], never by force. False when someone else
+  /// pushed first.
+  Future<bool> move(String commit) async {
+    final answer = await github.send(
+      'PATCH',
+      '/repos/$name/git/refs/heads/${_escape(branch)}',
+      body: {'sha': commit, 'force': false},
+      allow: {409, 422},
+    );
+    return answer.status < 300;
+  }
+
+  /// Whether [commit] is part of the history that ends in [head].
+  Future<bool> contains(String commit, {required String head}) async {
+    if (commit == head) return true;
+    final answer = await github.send(
+      'GET',
+      '/repos/$name/compare/$commit...$head?per_page=1',
+      allow: {404, 422},
+    );
+    return answer.status < 300 && (answer.json as Map)['status'] == 'ahead';
+  }
+
+  static String _escape(String branch) =>
+      branch.split('/').map(Uri.encodeComponent).join('/');
+}
