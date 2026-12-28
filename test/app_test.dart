@@ -389,9 +389,9 @@ void main() {
       expect(find.text('Signed out of GitHub.'), findsOneWidget);
       await app.tap(find.text('Sign in'));
       await app.signInOnGitHub();
+      await app.until(() => app.nom.sync == SyncState.idle);
       expect(find.text('Signed out of GitHub.'), findsNothing);
       expect(find.text('Finish in your browser'), findsNothing);
-      await app.until(() => app.nom.sync == SyncState.idle);
     });
   });
 
