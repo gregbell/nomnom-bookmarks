@@ -53,7 +53,7 @@ class _NomNomAppState extends State<NomNomApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !widget.nom.ready) return;
-    unawaited(widget.nom.syncNow());
+    unawaited(widget.nom.resume());
     final setup = widget.setup;
     // Back from GitHub's page: see whether something changed there.
     if ((setup.step == SetupStep.install || setup.step == SetupStep.create) &&
@@ -110,18 +110,7 @@ class _NomNomAppState extends State<NomNomApp> with WidgetsBindingObserver {
                 MediaQuery.maybeDisableAnimationsOf(context) ?? false
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
-            builder: (context, child) => AnnotatedRegion(
-              value: Theme.of(context).brightness == Brightness.dark
-                  ? SystemUiOverlayStyle.light.copyWith(
-                      statusBarColor: Colors.transparent,
-                      systemNavigationBarColor: Colors.transparent,
-                    )
-                  : SystemUiOverlayStyle.dark.copyWith(
-                      statusBarColor: Colors.transparent,
-                      systemNavigationBarColor: Colors.transparent,
-                    ),
-              child: child!,
-            ),
+            builder: (context, child) => SystemBars(child: child!),
             home: !nom.ready
                 ? const Scaffold()
                 : nom.welcome
@@ -131,6 +120,25 @@ class _NomNomAppState extends State<NomNomApp> with WidgetsBindingObserver {
         },
       ),
     ),
+  );
+}
+
+/// See-through system bars with icons that show up on the theme.
+class SystemBars extends StatelessWidget {
+  const SystemBars({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion(
+    value:
+        (Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.transparent,
+            ),
+    child: child,
   );
 }
 

@@ -119,6 +119,25 @@ void main() {
       expect(find.text('JSON Lines'), findsOneWidget);
     });
 
+    testWidgets('back goes one step back before it leaves', (tester) async {
+      final app = await TestApp.start(tester, links: someLinks);
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await app.settle();
+      }
+
+      await app.tap(says('Tags'));
+      await app.tap(says('essay, 2 links'));
+      await back();
+      expect(find.text('The Zen of Erlang'), findsOneWidget);
+      expect(find.text('JSON Lines'), findsNothing);
+      await back();
+      expect(find.text('JSON Lines'), findsOneWidget);
+      await app.tap(says('Search'));
+      await back();
+      expect(says('Close search'), findsNothing);
+    });
+
     testWidgets('search', (tester) async {
       final app = await TestApp.start(tester, links: someLinks);
       await app.tap(says('Search'));
@@ -296,6 +315,40 @@ void main() {
       expect(app.hub.requests, hasLength(before));
       expect(find.text('New link'), findsNothing);
       await incoming.close();
+    });
+
+    testWidgets('Android: share, save, and back to the other app', (
+      tester,
+    ) async {
+      final app = await TestApp.start(
+        tester,
+        links: someLinks,
+        shared: Incoming.shared(
+          'https://example.org/shared',
+          subject: 'Shared',
+        ),
+      );
+      expect(find.text('New link'), findsOneWidget);
+      expect(find.text('Links'), findsNothing);
+      expect(app.nom.all, hasLength(4));
+      await app.tap(find.text('Save link'));
+      expect(find.text('Nom nom. Link saved'), findsOneWidget);
+      expect(app.left, isFalse);
+      await app.until(() => app.left);
+      expect(app.remote.find('https://example.org/shared')!.title, 'Shared');
+    });
+
+    testWidgets('Android: closing the share sheet saves nothing', (
+      tester,
+    ) async {
+      final app = await TestApp.start(
+        tester,
+        links: someLinks,
+        shared: Incoming.shared('https://example.org/shared'),
+      );
+      await app.tap(says('Close'));
+      expect(app.left, isTrue);
+      expect(app.nom.all, hasLength(4));
     });
 
     test('shared text', () {

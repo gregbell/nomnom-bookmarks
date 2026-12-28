@@ -10,6 +10,7 @@ import 'package:nomnom_core/core.dart';
 import 'app.dart';
 import 'platform/store.dart';
 import 'platform/summaries.dart';
+import 'share.dart';
 import 'state/nom.dart';
 import 'state/setup.dart';
 import 'ui/open.dart';
@@ -20,10 +21,11 @@ Future<void> main() async {
   // Listen first, so the link that started the app is not missed.
   final links = AppLinks().uriLinkStream.map(Incoming.uri);
 
+  final folder = Folder(await openFolder());
   final nom = Nom(
-    folder: Folder(await openFolder()),
+    folder: folder,
     account: Account(
-      folder: Folder(await openFolder()),
+      folder: folder,
       store: await openStore(),
       signIn: signInForThisBuild(),
     ),
@@ -36,6 +38,31 @@ Future<void> main() async {
   );
   runApp(NomNomApp(nom: nom, setup: setup, links: links));
   unawaited(findSummaries());
+  await nom.start();
+}
+
+/// Where Android starts when another app shares a page. See `ShareActivity.kt`.
+@pragma('vm:entry-point')
+Future<void> share(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final folder = Folder(await openFolder());
+  final nom = Nom(
+    folder: folder,
+    account: Account(
+      folder: folder,
+      store: await openStore(),
+      signIn: signInForThisBuild(),
+      renews: false,
+    ),
+    syncAtStart: false,
+    syncDelay: Duration.zero,
+  );
+  runApp(
+    ShareApp(
+      nom: nom,
+      shared: Incoming.shared(args.first, subject: args.elementAtOrNull(1)),
+    ),
+  );
   await nom.start();
 }
 

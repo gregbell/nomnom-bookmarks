@@ -34,6 +34,7 @@ class Nom extends ChangeNotifier {
     required this.account,
     PageFetcher? fetcher,
     this.watchFolder = false,
+    this.syncAtStart = true,
     this.syncDelay = const Duration(seconds: 3),
     DateTime Function()? clock,
   }) : fetcher = fetcher ?? PageFetcher(),
@@ -47,6 +48,8 @@ class Nom extends ChangeNotifier {
 
   /// Whether another program, the `nomnom` command, can change the links.
   final bool watchFolder;
+
+  final bool syncAtStart;
 
   bool ready = false;
   Library _saved = Library();
@@ -69,7 +72,14 @@ class Nom extends ChangeNotifier {
         });
       });
     }
-    unawaited(syncNow());
+    if (syncAtStart) unawaited(syncNow());
+  }
+
+  /// Back in front. A link may have been saved from another app meanwhile.
+  Future<void> resume() async {
+    _settings = await folder.settings();
+    await _show(await folder.load());
+    await syncNow();
   }
 
   StreamSubscription<void>? _watching;

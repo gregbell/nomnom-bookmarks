@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -28,10 +30,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // The release key, if this computer has it. See key.properties.example.
+    val key = rootProject.file("key.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use(::load) }
+    }
+    if (key != null) {
+        signingConfigs.create("release") {
+            storeFile = rootProject.file(key.getProperty("storeFile"))
+            storePassword = key.getProperty("storePassword")
+            keyAlias = key.getProperty("keyAlias")
+            keyPassword = key.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            // Debug keys until milestone 4 sets up real signing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Debug keys work for trying things out, but not for updates later.
+            signingConfig = signingConfigs.getByName(if (key == null) "debug" else "release")
         }
     }
 }

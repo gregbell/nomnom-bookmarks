@@ -1,0 +1,8 @@
+# Copy to key.properties, which Git ignores, and fill in. Make the key with:
+#   keytool -genkeypair -v -keystore nomnom.jks -alias nomnom -keyalg RSA -keysize 4096 -validity 10000
+# Keep a copy of the key and its password somewhere safe. Without them nobody can
+# update an app that people have already installed.
+storeFile=nomnom.jks
+storePassword=
+keyAlias=nomnom
+keyPassword=

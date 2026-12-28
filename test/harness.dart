@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:nomnom/app.dart';
 import 'package:nomnom/platform/summaries.dart';
 import 'package:nomnom/state/nom.dart';
+import 'package:nomnom/share.dart';
 import 'package:nomnom/state/setup.dart';
 import 'package:nomnom/ui/open.dart';
 import 'package:nomnom_core/core.dart';
@@ -71,6 +72,9 @@ class TestApp {
   final List<Uri> opened;
   String? clipboard;
 
+  /// Whether the share screen has gone back to the other app.
+  bool left = false;
+
   static Future<TestApp> start(
     WidgetTester tester, {
     Size size = const Size(390, 844),
@@ -80,6 +84,7 @@ class TestApp {
     String login = 'greg',
     void Function(FakeGitHub hub)? before,
     Stream<Incoming>? incoming,
+    Incoming? shared,
     bool browser = true,
     String clientSecret = FakeGitHub.clientSecret,
   }) async {
@@ -150,7 +155,13 @@ class TestApp {
       },
     );
     await tester.pumpWidget(
-      NomNomApp(nom: app.nom, setup: app.setup, links: incoming),
+      shared == null
+          ? NomNomApp(nom: app.nom, setup: app.setup, links: incoming)
+          : ShareApp(
+              nom: app.nom,
+              shared: shared,
+              leave: () async => app.left = true,
+            ),
     );
     await app.settle();
     addTearDown(app._stop);
