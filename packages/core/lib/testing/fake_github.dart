@@ -16,6 +16,9 @@ class FakeRepo {
 
   final String owner, name;
   bool private;
+
+  /// The only branch, and so the default one.
+  String branch = 'main';
   final blobs = <String, List<int>>{};
   final trees = <String, Map<String, ({String type, String sha})>>{};
   final commits =
@@ -153,6 +156,12 @@ class FakeGitHub {
   /// When set, every API call gets this status.
   int? alwaysAnswer;
 
+  /// Bytes to send instead of any file, like a proxy that blocks something.
+  List<int>? insteadOfFiles;
+
+  /// Repos that were renamed: old name to new name. GitHub sends people on.
+  final renamed = <String, String>{};
+
   int _count = 0;
   final _codes = <String, ({String challenge, String redirect})>{};
   final _devices = <String, int>{};
@@ -255,6 +264,12 @@ class FakeGitHub {
       );
     }
     final match = RegExp(r'^/repos/([^/]+/[^/]+)(/.*)?$').firstMatch(path);
+    if (renamed[match?[1]] case final now?) {
+      return (
+        request.method == 'GET' ? 301 : 307,
+        Uri.parse('$url/repos/$now${match![2] ?? ''}'),
+      );
+    }
     final repo = repos[match?[1]];
     final rest = match?[2] ?? '';
     if (request.method == 'POST' && rest == '/generate' && repo != null) {
@@ -278,7 +293,7 @@ class FakeGitHub {
     'full_name': repo.fullName,
     'name': repo.name,
     'private': repo.private,
-    'default_branch': 'main',
+    'default_branch': repo.branch,
     'html_url': 'https://github.com/${repo.fullName}',
     'owner': {'login': repo.owner},
   };
@@ -294,7 +309,7 @@ class FakeGitHub {
     switch ((request.method, rest)) {
       case ('GET', ''):
         return (200, _describe(repo));
-      case ('GET', '/git/ref/heads/main'):
+      case ('GET', _) when rest == '/git/ref/heads/${repo.branch}':
         if (repo.head == null) return empty;
         final etag = '"${repo.head}"';
         if (request.headers.value('if-none-match') == etag) return (304, null);
@@ -305,7 +320,7 @@ class FakeGitHub {
             'object': {'sha': repo.head},
           },
         );
-      case ('PATCH', '/git/refs/heads/main'):
+      case ('PATCH', _) when rest == '/git/refs/heads/${repo.branch}':
         if (json['force'] != false) throw StateError('Never by force');
         beforeMove?.call();
         final sha = json['sha'] as String;
@@ -349,7 +364,7 @@ class FakeGitHub {
           },
         );
       case ('GET', _) when rest.startsWith('/git/blobs/'):
-        final bytes = repo.blobs[last];
+        final bytes = insteadOfFiles ?? repo.blobs[last];
         return bytes == null ? (404, {}) : (200, bytes);
       case ('GET', _) when rest.startsWith('/compare/'):
         final [old, head] = last.split('...');

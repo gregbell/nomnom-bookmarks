@@ -63,7 +63,7 @@ Runs on start, on return to the app, a few seconds after a change, and on pull-t
 
 1. Take the sync lock. If another sync has it, stop and try again a few seconds later.
 2. Read the branch head. If it equals the base commit and nothing changed locally, stop. If the base commit is no longer part of the branch's history, forget the base: this is another repo, a repo made again, or a rewritten history. Then nothing counts as deleted, and both sides' links are kept.
-3. Download year files whose blob SHA differs from base.
+3. Download year files whose blob SHA differs from base. Check each one against its SHA. Anything else in its place, such as a proxy's "blocked" page, would look like every link had been deleted.
 4. Take the files lock. Merge base, current and remote (below). Save the merge as current, and the remote files with their commit SHA as the new base, **together**. Let go of the files lock.
 5. If the merge differs from remote, make one commit with the remote head as parent. Store its SHA as `pushing`, then move the branch **without force**.
 6. If GitHub rejects the move because someone else pushed, clear `pushing` and start again from 2. Try up to 5 times with a short random wait.

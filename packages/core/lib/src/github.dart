@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'folder.dart' show blobSha;
+
 /// Why GitHub could not be used just now. Links are safe on this device in
 /// every one of these cases.
 sealed class GitHubProblem implements Exception {
@@ -49,6 +51,16 @@ class NewerFormat extends GitHubProblem {
   final int format;
   @override
   String toString() => 'The bookmarks repo uses format $format';
+}
+
+/// Takes what is needed out of an answer. A proxy or a hotel's sign-in page can
+/// answer "fine" with something that is not from GitHub at all.
+T understand<T>(String what, T Function() read) {
+  try {
+    return read();
+  } on Error {
+    throw GitHubTrouble(200, what);
+  }
 }
 
 typedef Answer = ({
@@ -106,6 +118,17 @@ class GitHub {
     throw GitHubTrouble(status, '$method $path');
   }
 
+  /// Sends a request and takes the answer apart with [read].
+  Future<T> ask<T>(
+    String method,
+    String path,
+    T Function(dynamic json) read, {
+    Object? body,
+  }) async {
+    final answer = await send(method, path, body: body);
+    return understand('$method $path', () => read(answer.json));
+  }
+
   Future<Answer> _once(
     String method,
     String path,
@@ -144,6 +167,8 @@ class GitHub {
       throw const Offline();
     } on TimeoutException {
       throw const Offline();
+    } on FormatException {
+      throw GitHubTrouble(200, '$method $path');
     }
   }
 
@@ -193,8 +218,10 @@ class Repo {
       allow: {304},
     );
     if (answer.status == 304) return _head!;
+    final dynamic json = answer.json;
+    _head = understand('the branch', () => json['object']['sha'] as String);
     _etag = answer.headers.value('etag');
-    return _head = ((answer.json as Map)['object'] as Map)['sha'] as String;
+    return _head!;
   }
 
   Future<List<Map<String, dynamic>>> _root(String commit) async {
@@ -208,14 +235,21 @@ class Repo {
     return _roots[commit] = tree.$2;
   }
 
-  Future<(String, List<Map<String, dynamic>>)> _tree(String sha) async {
-    final json =
-        (await github.send('GET', '/repos/$name/git/trees/$sha')).json as Map;
-    return (
-      json['sha'] as String,
-      (json['tree'] as List).cast<Map<String, dynamic>>(),
-    );
-  }
+  Future<(String, List<Map<String, dynamic>>)> _tree(String sha) =>
+      github.ask('GET', '/repos/$name/git/trees/$sha', (json) {
+        // With entries left out, their links would look deleted.
+        if (json['truncated'] == true) throw StateError('Not the whole folder');
+        return (
+          json['sha'] as String,
+          [
+            for (final entry in json['tree'] as List)
+              {
+                for (final key in const ['path', 'type', 'sha'])
+                  key: entry[key] as String,
+              },
+          ],
+        );
+      });
 
   /// Year files at [commit]: path to blob sha.
   Future<Map<String, String>> yearFiles(String commit) async {
@@ -247,11 +281,17 @@ class Repo {
     }
   }
 
-  Future<Uint8List> blob(String sha) async => (await github.send(
-    'GET',
-    '/repos/$name/git/blobs/$sha',
-    headers: {'Accept': 'application/vnd.github.raw+json'},
-  )).bytes;
+  /// A file by the name Git gives its contents, so anything else is noticed.
+  /// Taken for the real file, it would make every link in it look deleted.
+  Future<Uint8List> blob(String sha) async {
+    final answer = await github.send(
+      'GET',
+      '/repos/$name/git/blobs/$sha',
+      headers: {'Accept': 'application/vnd.github.raw+json'},
+    );
+    if (blobSha(answer.bytes) != sha) throw GitHubTrouble(200, 'a file');
+    return answer.bytes;
+  }
 
   /// Makes a commit on top of [parent] without moving the branch. A null value
   /// in [changes] deletes that file.
@@ -270,31 +310,32 @@ class Repo {
           'sha': bytes == null ? null : await _upload(bytes),
         },
     ];
-    final made = await github.send(
+    final made = await github.ask(
       'POST',
       '/repos/$name/git/trees',
+      _sha,
       body: {'base_tree': _rootShas[parent], 'tree': tree},
     );
-    final commit = await github.send(
+    return github.ask(
       'POST',
       '/repos/$name/git/commits',
+      _sha,
       body: {
         'message': message,
-        'tree': (made.json as Map)['sha'],
+        'tree': made,
         'parents': [parent],
       },
     );
-    return (commit.json as Map)['sha'] as String;
   }
 
-  Future<String> _upload(List<int> bytes) async {
-    final answer = await github.send(
-      'POST',
-      '/repos/$name/git/blobs',
-      body: {'content': base64.encode(bytes), 'encoding': 'base64'},
-    );
-    return (answer.json as Map)['sha'] as String;
-  }
+  static String _sha(dynamic json) => json['sha'] as String;
+
+  Future<String> _upload(List<int> bytes) => github.ask(
+    'POST',
+    '/repos/$name/git/blobs',
+    _sha,
+    body: {'content': base64.encode(bytes), 'encoding': 'base64'},
+  );
 
   /// Moves the branch to [commit], never by force. False when someone else
   /// pushed first.
@@ -316,7 +357,10 @@ class Repo {
       '/repos/$name/compare/$commit...$head?per_page=1',
       allow: {404, 422},
     );
-    return answer.status < 300 && (answer.json as Map)['status'] == 'ahead';
+    if (answer.status >= 300) return false;
+    final dynamic json = answer.json;
+    return understand('a comparison', () => json['status'] as String) ==
+        'ahead';
   }
 
   static String _escape(String branch) =>

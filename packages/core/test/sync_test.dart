@@ -192,6 +192,34 @@ void main() {
     });
   });
 
+  group('something between here and GitHub answers instead', () {
+    test('a file that is not the file deletes nothing', () async {
+      final phone = device('phone'), laptop = device('laptop');
+      await phone.folder.edit((l) => l.put([link(1), link(2)]));
+      await phone.sync();
+      await laptop.sync();
+      await phone.folder.edit((l) => l.put([link(3)]));
+      await phone.sync();
+      hub.insteadOfFiles = utf8.encode('<html>Blocked by your company</html>');
+      await expectLater(laptop.sync(), throwsA(isA<GitHubTrouble>()));
+      expect((await laptop.folder.load()).links, hasLength(2));
+      hub.insteadOfFiles = null;
+      await laptop.sync();
+      expect((await laptop.folder.load()).links, hasLength(3));
+      expect(onGitHub(), await onDisk(phone));
+    });
+
+    test('an answer of another shape', () async {
+      final phone = device('phone');
+      await phone.folder.edit((l) => l.put([link(1)]));
+      hub.alwaysAnswer = 200;
+      await expectLater(phone.sync(), throwsA(isA<GitHubTrouble>()));
+      hub.alwaysAnswer = null;
+      await phone.sync();
+      expect(Library.read(remote.files).links, hasLength(1));
+    });
+  });
+
   test('a newer format is left alone', () async {
     final phone = device('phone');
     await phone.folder.edit((l) => l.put([link(1)]));

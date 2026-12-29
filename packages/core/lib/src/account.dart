@@ -102,26 +102,35 @@ class Account {
   }
 
   /// The person's GitHub name and number.
-  Future<({String login, int id})> person() => folder.syncWhenFree(() async {
-    final json = (await github.send('GET', '/user')).json as Map;
-    return (login: json['login'] as String, id: json['id'] as int);
-  });
+  Future<({String login, int id})> person() => folder.syncWhenFree(
+    () => github.ask(
+      'GET',
+      '/user',
+      (json) => (login: json['login'] as String, id: json['id'] as int),
+    ),
+  );
 
   /// Whether NomNom is installed on this account, and every repo it can open
   /// that has a `nomnom.json`. [others] are open to it but have none.
   Future<({bool installed, List<RepoInfo> bookmarks, List<RepoInfo> others})>
   repos() => folder.syncWhenFree(() async {
-    final answer = await github.send('GET', '/user/installations?per_page=100');
-    final installs = (answer.json as Map)['installations'] as List;
+    final installs = await github.ask(
+      'GET',
+      '/user/installations?per_page=100',
+      (json) => [
+        for (final one in json['installations'] as List) one['id'] as int,
+      ],
+    );
     final bookmarks = <RepoInfo>[], others = <RepoInfo>[];
     for (final install in installs) {
       for (var page = 1; page <= 10; page++) {
-        final answer = await github.send(
+        final infos = await github.ask(
           'GET',
-          '/user/installations/${install['id']}/repositories?per_page=100&page=$page',
+          '/user/installations/$install/repositories?per_page=100&page=$page',
+          (json) => [
+            for (final repo in json['repositories'] as List) _info(repo),
+          ],
         );
-        final found = (answer.json as Map)['repositories'] as List;
-        final infos = found.cast<Map<String, dynamic>>().map(_info).toList();
         // A few at a time: someone may have given the app every repo they own.
         for (var i = 0; i < infos.length; i += 8) {
           final some = infos.skip(i).take(8).toList();
@@ -130,7 +139,7 @@ class Account {
             (has[j] ? bookmarks : others).add(info);
           }
         }
-        if (found.length < 100) break;
+        if (infos.length < 100) break;
       }
     }
     return (
@@ -140,7 +149,7 @@ class Account {
     );
   });
 
-  static RepoInfo _info(Map<String, dynamic> json) => (
+  static RepoInfo _info(dynamic json) => (
     name: json['full_name'] as String,
     page: json['html_url'] as String,
     private: json['private'] as bool,
@@ -157,13 +166,14 @@ class Account {
     return answer.status == 200;
   }
 
+  /// Looks one repo up. GitHub also knows it by names it had before.
+  Future<RepoInfo> find(String repo) =>
+      folder.syncWhenFree(() => github.ask('GET', '/repos/$repo', _info));
+
   /// Whether other people can see [repo]. Null when GitHub cannot be asked.
   Future<bool?> isPublic(String repo) async {
     try {
-      return await folder.syncWhenFree(() async {
-        final json = (await github.send('GET', '/repos/$repo')).json as Map;
-        return json['private'] == false;
-      });
+      return !(await find(repo)).private;
     } on GitHubProblem {
       return null;
     }
@@ -172,9 +182,10 @@ class Account {
   /// Makes a private repo from the template. Only ever after a tap.
   Future<RepoInfo> create(String owner, {String name = 'bookmarks'}) =>
       folder.syncWhenFree(() async {
-        final made = await github.send(
+        final info = await github.ask(
           'POST',
           '/repos/$template/generate',
+          _info,
           body: {
             'owner': owner,
             'name': name,
@@ -182,7 +193,6 @@ class Account {
             'description': 'My bookmarks, kept by NomNom',
           },
         );
-        final info = _info(made.json as Map<String, dynamic>);
         // GitHub fills the new repo a moment after it answers.
         for (var i = 0; i < 20 && !await _hasMarker(info.name); i++) {
           await Future<void>.delayed(const Duration(milliseconds: 500));
