@@ -26,7 +26,7 @@ Links, tags, search, save with title fetching, edit, delete, undo, import, light
 
 Done when: Greg can sign in from nothing, import an old export, and use it every day.
 
-What was checked and how: `docs/notes/milestone-3.md`. Still open: Greg using it with a real repo.
+What was checked and how: `docs/notes/milestone-3.md`. On December 29, 2026, Greg signed in with a real account, saved a link, summarized it with Claude Code, and it all reached the real repo. Still open: importing an old export, and the "Create private repo" button against the real GitHub (that repo was made by hand).
 
 ## 4. Android (built December 28, 2026)
 
