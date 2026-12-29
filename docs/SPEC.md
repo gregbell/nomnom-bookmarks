@@ -27,6 +27,7 @@ Greg, and people like him: comfortable with GitHub, fond of the old Delicious, a
 | All | The + button, with the clipboard URL offered if there is one |
 | Android, iPhone | The system share menu |
 | Computer | `nomnom://save?url=…&title=…`, which also makes a bookmarklet possible, and `nomnom save <url>` in a terminal |
+| Chrome and browsers like it | A button that opens a save sheet for the page, filled in (`docs/BROWSER.md`) |
 
 Bookmarklet: `javascript:location.href='nomnom://save?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)`
 
@@ -67,7 +68,7 @@ Accounts, servers, following people, comments, page archives, browser history, f
 
 ## Later, maybe
 
-Browser extension, tag rename across all links, tag bundles, longer notes in `notes/<id>.md`, a web version.
+A button for Firefox and Safari, tag rename across all links, tag bundles, longer notes in `notes/<id>.md`, a web version.
 
 ## Chosen while building
 
@@ -81,6 +82,7 @@ Greg asked to keep going without stopping, so the suggested answers became the b
 6. Android has no summaries. Google's kit keeps the text on the phone but sends usage metrics to Google, with no documented way to turn that off. That breaks the rule against analytics.
 7. On an iPhone the share sheet cannot see the saved links. Sharing an address that is saved already adds the new tags and leaves the rest alone. The link reaches GitHub the next time the app opens.
 8. The Mac app is not sandboxed, because it runs the summary command people choose. That rules out the Mac App Store.
+9. The button for Chrome needs the app on the same computer and has no sign-in of its own. A sign-in inside the browser would keep the token outside the system keychain.
 
 ## Decided
 

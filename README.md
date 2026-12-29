@@ -18,6 +18,15 @@ Files are on the [releases page](https://github.com/gregbell/nomnom-bookmarks/re
 
 The `nomnom` command comes along on computers. On Linux it is the AppImage itself (`./NomNom-x86_64.AppImage save https://example.com`), on Windows `nomnom.exe`, and on a Mac `NomNom.app/Contents/Helpers/nomnom`. On Mac and Windows it saves and lists, and the app does the syncing.
 
+### The button for Chrome
+
+Saves the page you are on, with tags, in Chrome, Chromium, Edge, Brave or Vivaldi. It needs the app on the same computer. It is not in the Chrome Web Store yet, so for now:
+
+1. Open the NomNom app once.
+2. Unpack `NomNom-chrome.zip` somewhere it can stay, or run `tool/pack-extension.sh` and use `build/extension`.
+3. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick that folder.
+4. Pin NomNom from the puzzle piece menu.
+
 ## Build it
 
 You need [Nix](https://nixos.org) with flakes. Everything else comes from the flake.
@@ -53,6 +62,7 @@ To change the Flutter version, run `nix flake update` and put the new version in
 - `lib/`, `test/`: the app
 - `packages/core/`: file format, merge, sync, GitHub and the `nomnom` command, in plain Dart
 - `tool/`: scripts for icons, for packing the apps, and for tests on real systems
+- `extension/`: the button for Chrome
 - `ios/ShareExtension/`: the iPhone's share sheet, in Swift
 - `design/screens/`: a picture of every screen
 - `design/prototype/`: the clickable design. Open `phone.html` or `computer.html` in a browser

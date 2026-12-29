@@ -2,11 +2,11 @@
 
 December 28, 2026.
 
-GitHub Actions packs every app on each push: `NomNom-x86_64.AppImage`, `NomNom-android.apk`, `NomNom-mac.zip`, `NomNom-windows.zip` and `NomNom-iphone.ipa`.
+GitHub Actions packs every app on each push: `NomNom-x86_64.AppImage`, `NomNom-android.apk`, `NomNom-mac.zip`, `NomNom-windows.zip`, `NomNom-chrome.zip` and `NomNom-iphone.ipa`.
 
 ## Making a release
 
-1. Change `version` in `pubspec.yaml`. Raise the number after the `+` too: Android and Apple go by that one.
+1. Change `version` in `pubspec.yaml`. The button has the same one, in `extension/manifest.json`. Raise the number after the `+` too: Android and Apple go by that one.
 2. `git tag v0.1.0 && git push origin v0.1.0`
 3. When the build is done, a **draft** release with all files is waiting on GitHub. Read it, then publish it.
 

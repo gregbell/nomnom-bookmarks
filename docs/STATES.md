@@ -75,6 +75,18 @@ GitHub's answers are checked before they are believed. A file has to match the h
 | Another app sends a link | If something was typed, the new sheet opens on top and the old one stays. If not, it is replaced |
 | The disk is full | The sheet stays, and says that nothing was saved |
 
+The button in a browser is a sheet too, with the same rules. It has a few states of its own:
+
+| State | Seen | Moves on when |
+| --- | --- | --- |
+| looking | Nothing yet, for a moment | The command answers → sheet. There is no command → no app. Not a web page → cannot be saved |
+| sheet | New link, or Edit link | Save → saved. It fails → sheet, with the reason and everything that was typed |
+| saved | Nom nom. Link saved | It closes by itself |
+| no app | Open NomNom once | Opening the app, then another click |
+| cannot be saved, or update NomNom | The reason | It is closed |
+
+A click outside closes it and drops what was typed. Browsers do that to every such window.
+
 ## Titles to find later
 
 A link saved without its page keeps the host as its title, and its `id` goes on a list in `settings.json`. After each sync NomNom reads those pages.
