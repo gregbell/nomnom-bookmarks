@@ -39,13 +39,20 @@ void main() {
     }
 
     final hub = await FakeGitHub.start(port: 47900);
-    final saved = Link(
-      id: newId(DateTime.now()),
-      url: 'https://jsonlines.org/',
-      title: 'JSON Lines',
-      added: DateTime.now(),
-    );
-    hub.addBookmarksRepo().push(Library(links: {saved.id: saved}).files);
+    final project = Platform.environment['GITHUB_WORKSPACE'];
+    hub.addBookmarksRepo().push({
+      'bookmarks/2026.jsonl': File('$project/docs/example/2026.jsonl')
+          .readAsBytesSync(),
+    });
+
+    // Has the script take a picture of the screen, for people to look at.
+    Future<void> picture(String name) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final ask = File('$project/build/desktop/$name.ask')..createSync();
+      await until('the picture', () => !ask.existsSync());
+    }
 
     // What a browser does with GitHub's page, down to handing nomnom://auth to
     // the system.
@@ -69,6 +76,7 @@ void main() {
       'links after signing in',
       () => find.text('JSON Lines').evaluate().isNotEmpty,
     );
+    await picture('links');
     expect(await SystemStore().read(), contains('access'));
     final settings = File(
       '${dataFolder().path}/accounts/${hub.id}/settings.json',
@@ -86,6 +94,7 @@ void main() {
       () => find.text('New link').evaluate().isNotEmpty,
     );
     expect(find.text('Pro Git'), findsOneWidget);
+    await picture('save');
     await tap(find.text('Save link'));
     await until(
       'the link on GitHub',
@@ -93,6 +102,7 @@ void main() {
         (r) => Library.read(r.files).find('https://git-scm.com/book') != null,
       ),
     );
+    await picture('saved');
 
     await SystemStore().delete();
     expect(await SystemStore().read(), isNull);

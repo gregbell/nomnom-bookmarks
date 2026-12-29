@@ -119,6 +119,11 @@ jobs:
           path: NomNom-mac.zip
       - name: Mac app, with the real keychain and links
         run: nix develop --command ./tool/test-desktop.sh macos
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac-test
+          path: build/desktop
       - name: The button for Chrome, in a real browser
         run: |
           ./tool/pack-extension.sh folder
@@ -179,6 +184,11 @@ jobs:
           path: NomNom-windows.zip
       - name: Windows app, with the real credential store and links
         run: ./tool/test-desktop.sh windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-test
+          path: build/desktop
       - name: The button for Chrome, in a real browser
         run: |
           ./tool/pack-extension.sh folder
