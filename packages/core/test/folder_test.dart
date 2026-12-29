@@ -13,7 +13,7 @@ void main() {
     temp = Directory.systemTemp.createTempSync('nomnom-test-');
     folder = Folder(temp);
   });
-  tearDown(() => temp.deleteSync(recursive: true));
+  tearDown(() => patiently(() => temp.deleteSync(recursive: true)));
 
   test('links are there after a restart', () async {
     await folder.edit((l) => l.put([link(1), link(2)]));
@@ -57,6 +57,23 @@ void main() {
       expect(await third, 'third');
     },
   );
+
+  test('another program looks at a file for a moment', () async {
+    await folder.edit((l) => l.put([link(1)]));
+    final file = File('${temp.path}/0/current/2026.jsonl');
+    final scanner = file.openSync();
+    Timer(const Duration(milliseconds: 150), scanner.closeSync);
+    await folder.edit((l) => l.put([link(2)]));
+    expect((await folder.load()).links, hasLength(2));
+
+    // And for longer than a sync takes, in the folder that is no longer used.
+    final slow = file.openSync();
+    await folder.replace((now, base) => (now, base));
+    expect((await folder.load()).links, hasLength(2));
+    slow.closeSync();
+    await folder.replace((now, base) => (now, base));
+    expect(Directory('${temp.path}/0').existsSync(), isFalse);
+  });
 
   test('nobody else on this computer can look inside', () async {
     final mine = Folder(Directory('${temp.path}/data'));

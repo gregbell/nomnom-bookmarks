@@ -28,7 +28,7 @@ void main() {
     }
     open.clear();
     await hub.stop();
-    temp.deleteSync(recursive: true);
+    await patiently(() => temp.deleteSync(recursive: true));
   });
 
   /// The same name gives the same folder, like opening the app again.
@@ -311,7 +311,7 @@ void main() {
         await hub.stop();
         hub = await FakeGitHub.start();
         remote = hub.addBookmarksRepo();
-        temp.deleteSync(recursive: true);
+        await patiently(() => temp.deleteSync(recursive: true));
       });
       var n = 0;
       printOnFailure('closed at step $stop: ${steps[stop]}');
@@ -338,7 +338,7 @@ void main() {
           await hub.stop();
           hub = await FakeGitHub.start();
           remote = hub.addBookmarksRepo();
-          temp.deleteSync(recursive: true);
+          await patiently(() => temp.deleteSync(recursive: true));
         });
         var n = 0;
         await cutOff(

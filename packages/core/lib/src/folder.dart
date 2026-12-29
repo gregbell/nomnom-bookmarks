@@ -75,7 +75,9 @@ class Folder {
     final (nextCurrent, nextBase) = change(current, base);
     final number = int.parse(p.basename(inUse)) + 1;
     final next = Directory(p.join(dir.path, '$number'));
-    if (next.existsSync()) next.deleteSync(recursive: true);
+    if (next.existsSync()) {
+      await patiently(() => next.deleteSync(recursive: true));
+    }
     trace?.call('replace: write');
     await _writeFiles(
       Directory(p.join(next.path, 'current')),
@@ -93,7 +95,12 @@ class Folder {
     trace?.call('replace: tidy');
     for (final old in dir.listSync().whereType<Directory>()) {
       final n = int.tryParse(p.basename(old.path));
-      if (n != null && n != number) old.deleteSync(recursive: true);
+      if (n == null || n == number) continue;
+      try {
+        old.deleteSync(recursive: true);
+      } on FileSystemException {
+        // In use for a moment. Nothing reads it any more, and the next sync tidies.
+      }
     }
     return nextCurrent;
   });
@@ -225,7 +232,8 @@ class Folder {
       await _write(file, bytes);
     }
     for (final old in folder.listSync().whereType<File>()) {
-      if (!names.contains(p.basename(old.path))) old.deleteSync();
+      if (names.contains(p.basename(old.path))) continue;
+      await patiently(old.deleteSync);
     }
   }
 
@@ -233,7 +241,20 @@ class Folder {
   Future<void> _write(File file, List<int> bytes) async {
     final temp = File('${file.path}.new');
     await temp.writeAsBytes(bytes, flush: true);
-    await temp.rename(file.path);
+    await patiently(() => temp.renameSync(file.path));
+  }
+}
+
+/// Windows refuses to replace or delete a file that another program has open, and
+/// virus scanners open every new file for a moment. So try again for a second.
+Future<void> patiently(void Function() change) async {
+  for (var attempt = 1; ; attempt++) {
+    try {
+      return change();
+    } on FileSystemException {
+      if (!Platform.isWindows || attempt == 10) rethrow;
+      await Future<void>.delayed(Duration(milliseconds: 20 * attempt));
+    }
   }
 }
 

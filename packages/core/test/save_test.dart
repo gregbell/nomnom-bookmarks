@@ -15,7 +15,7 @@ void main() {
       ]),
     );
   });
-  tearDown(() => folder.dir.deleteSync(recursive: true));
+  tearDown(() => patiently(() => folder.dir.deleteSync(recursive: true)));
 
   Future<Link> only() async => (await folder.load()).links.values.single;
 

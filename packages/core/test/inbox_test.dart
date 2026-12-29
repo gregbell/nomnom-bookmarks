@@ -15,7 +15,7 @@ void main() {
     folder = Folder(Directory('${temp.path}/data')..createSync());
     inbox = Inbox(Directory('${temp.path}/shared'));
   });
-  tearDown(() => temp.deleteSync(recursive: true));
+  tearDown(() => patiently(() => temp.deleteSync(recursive: true)));
 
   File leave(String name, Object? what) =>
       File('${temp.path}/shared/inbox/$name.json')
