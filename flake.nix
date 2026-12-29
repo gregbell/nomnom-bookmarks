@@ -79,6 +79,9 @@
                 # tool/make-icons.sh
                 pkgs.librsvg
                 pkgs.imagemagick
+                # tool/pack-extension.sh and tool/test-extension.mjs
+                pkgs.zip
+                pkgs.nodejs-slim
               ];
               FLUTTER_SUPPRESS_ANALYTICS = "true";
               ANDROID_HOME = sdkRoot;
@@ -105,6 +108,7 @@
               packages = [
                 (flutterFor pkgs)
                 (pkgs.ruby.withPackages (r: [ r.xcodeproj ]))
+                pkgs.nodejs-slim
               ];
             };
           }

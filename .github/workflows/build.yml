@@ -53,6 +53,18 @@ jobs:
           --command ./tool/test-keyring.sh
       - name: Linux app
         run: nix build --print-build-logs
+      # Chrome comes from the runner, like Xcode on the Mac.
+      - name: The button for Chrome, in a real browser
+        run: |
+          nix develop --command ./tool/pack-extension.sh
+          CHROME=google-chrome nix develop --command \
+            node tool/test-extension.mjs result/bin/nomnom build/button
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chrome
+          path: |
+            NomNom-chrome.zip
+            build/button
       - name: AppImage, on systems without Nix
         run: |
           nix build .#appimage --impure --out-link NomNom-x86_64.AppImage
@@ -105,6 +117,12 @@ jobs:
           path: NomNom-mac.zip
       - name: Mac app, with the real keychain and links
         run: nix develop --command ./tool/test-desktop.sh macos
+      - name: The button for Chrome, in a real browser
+        run: |
+          ./tool/pack-extension.sh folder
+          CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+            nix develop --command node tool/test-extension.mjs \
+            build/macos/Build/Products/Release/NomNom.app/Contents/Helpers/nomnom
       - name: iPhone app, for signing with your own Apple account
         run: >
           nix develop --command ./tool/pack-iphone.sh
@@ -159,6 +177,20 @@ jobs:
           path: NomNom-windows.zip
       - name: Windows app, with the real credential store and links
         run: ./tool/test-desktop.sh windows
+      - name: The button for Chrome, in a real browser
+        run: |
+          ./tool/pack-extension.sh folder
+          CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe" \
+            node tool/test-extension.mjs NomNom/nomnom.exe
+          # The app itself tells the browsers where the command is.
+          NomNom/nomnom-app.exe &
+          sleep 15
+          for browser in 'Google\Chrome' 'Microsoft\Edge'; do
+            reg query "HKCU\\Software\\$browser\\NativeMessagingHosts\\io.github.gregbell.nomnom" //ve |
+              grep -F 'NomNom\nomnom-browser.json'
+          done
+          test -f NomNom/nomnom-browser.json
+          taskkill //F //IM nomnom-app.exe
 
   # Runs only for a tag like v0.1.0, which is how Greg makes a release.
   release:
