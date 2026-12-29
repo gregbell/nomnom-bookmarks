@@ -1,0 +1,9 @@
+{
+  "name": "io.github.gregbell.nomnom",
+  "description": "Saves links in NomNom Bookmarks",
+  "path": "nomnom.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://bjfdlciinnijmgpljlboljkdceodjplf/"
+  ]
+}

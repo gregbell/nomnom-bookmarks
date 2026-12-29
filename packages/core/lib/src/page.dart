@@ -215,12 +215,19 @@ Page readPage(List<int> bytes, [String? charset]) {
 
   // The first <title> outside an <svg>, which can have titles of its own.
   final title = document.head?.getElementsByTagName('title').firstOrNull?.text;
-  return Page(
-    title: _cut(meta('og:title') ?? _orNull(_oneLine(title ?? '')), 300),
-    description: _cut(meta('og:description') ?? meta('description'), 1000),
+  return tidyPage(
+    meta('og:title') ?? title,
+    meta('og:description') ?? meta('description'),
     text: _mainText(document),
   );
 }
+
+/// What a page says about itself, on one line each and not too long.
+Page tidyPage(String? title, String? description, {String text = ''}) => Page(
+  title: _cut(_orNull(_oneLine(title ?? '')), 300),
+  description: _cut(_orNull(_oneLine(description ?? '')), 1000),
+  text: text,
+);
 
 /// A few kilobytes of tags that are never closed can grow into gigabytes, because
 /// HTML says to open them again in every block that follows. Others take minutes.

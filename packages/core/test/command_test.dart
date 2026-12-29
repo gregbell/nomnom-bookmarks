@@ -23,24 +23,33 @@ void main() {
     await patiently(() => temp.deleteSync(recursive: true));
   });
 
+  List<String> command(List<String> args) => [
+    // Quicker than "dart run", which checks the packages every time.
+    '--packages=.dart_tool/package_config.json',
+    'bin/nomnom.dart',
+    ...args,
+  ];
+  Map<String, String> environment(String data) => {
+    'NOMNOM_DEV_DATA': '${temp.path}/$data',
+    'NOMNOM_DEV_GITHUB': hub.url,
+    'NOMNOM_DEV_TOKEN': 'token',
+    'NOMNOM_DEV_REPO': 'greg/bookmarks',
+  };
+
   Future<ProcessResult> nomnom(List<String> args, {String data = 'a'}) =>
       Process.run(
         Platform.resolvedExecutable,
-        [
-          // Quicker than "dart run", which checks the packages every time.
-          '--packages=.dart_tool/package_config.json',
-          'bin/nomnom.dart',
-          ...args,
-        ],
-        environment: {
-          'NOMNOM_DEV_DATA': '${temp.path}/$data',
-          'NOMNOM_DEV_GITHUB': hub.url,
-          'NOMNOM_DEV_TOKEN': 'token',
-          'NOMNOM_DEV_REPO': 'greg/bookmarks',
-        },
+        command(args),
+        environment: environment(data),
         stdoutEncoding: utf8,
         stderrEncoding: utf8,
       );
+
+  Future<Process> start(List<String> args) => Process.start(
+    Platform.resolvedExecutable,
+    command(args),
+    environment: environment('a'),
+  );
 
   test('save, list and sync', () async {
     var run = await nomnom([
@@ -79,6 +88,35 @@ void main() {
     await nomnom(['sync']);
     expect(Library.read(remote.files).links, hasLength(1));
   });
+
+  test('the button in a browser saves, and another process syncs', () async {
+    Future<Object?> ask(Map<String, Object?> message, {String? origin}) async {
+      final run = await start([origin ?? extensionOrigin]);
+      run.stdin.add(writeMessage(message));
+      await run.stdin.flush(); // left open, the way Chrome does
+      final answer = await readMessage(run.stdout);
+      expect(await run.exitCode, answer == null ? 1 : 0);
+      return answer;
+    }
+
+    final look = await ask({
+      'ask': 'look',
+      'url': 'https://a.b/',
+      'title': 'A',
+    }) as Map<String, Object?>;
+    final save = {
+      ...look,
+      'ask': 'save',
+      'tags': ['x'],
+    };
+    // Chrome only lets our button in. The command checks it again.
+    expect(await ask(save, origin: 'chrome-extension://other/'), isNull);
+    expect(await ask(save), {'saved': 'new'});
+    for (var i = 0; i < 300 && remote.log.first != 'Save A'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(Library.read(remote.files).links.values.single.tags, ['x']);
+  }, testOn: 'linux');
 
   test('mistakes get help', () async {
     expect((await nomnom(['save', 'javascript:alert(1)'])).exitCode, 64);

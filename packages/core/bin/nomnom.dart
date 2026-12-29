@@ -16,6 +16,9 @@ Links are saved on this computer first, then synced with your GitHub repo.
 ''';
 
 Future<void> main(List<String> args) async {
+  if (args.isNotEmpty && args.first.startsWith('chrome-extension:')) {
+    exit(await _answerBrowser(args.first));
+  }
   // The desktop starts this same command, with or without a nomnom:// link.
   if (args.isEmpty || args.first.startsWith('nomnom:')) {
     exit(await _openApp(args));
@@ -73,6 +76,30 @@ Future<int> _openApp(List<String> args) async {
   );
   if (!File(app).existsSync()) return _usage(args.isEmpty);
   await Process.start(app, args, mode: ProcessStartMode.detached);
+  return 0;
+}
+
+/// The NomNom button in a browser asks something. The browser may end this program
+/// as soon as it has the answer, so another one does the syncing.
+Future<int> _answerBrowser(String caller) async {
+  if (caller != extensionOrigin) return 1;
+  final message = await readMessage(stdin);
+  final answer = await answerBrowser(Folder(dataFolder()), message);
+  stdout.add(writeMessage(answer));
+  await stdout.flush();
+  // On Mac and Windows only the app can sign in, so there it does the syncing.
+  if (Platform.isLinux && answer.containsKey('saved')) {
+    final script = Platform.script.toFilePath();
+    final fromSource = script.endsWith('.dart');
+    await Process.start(
+      commandBeside(Platform.resolvedExecutable) ?? Platform.resolvedExecutable,
+      [
+        if (fromSource) ...[...Platform.executableArguments, script],
+        'sync',
+      ],
+      mode: ProcessStartMode.detached,
+    );
+  }
   return 0;
 }
 

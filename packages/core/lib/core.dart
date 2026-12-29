@@ -10,6 +10,7 @@ export 'src/folder.dart';
 export 'src/github.dart';
 export 'src/sync.dart';
 export 'src/account.dart';
+export 'src/browser.dart';
 export 'src/bubbles.dart';
 export 'src/find.dart';
 export 'src/import.dart';
