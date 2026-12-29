@@ -57,5 +57,5 @@ Done when: Greg saves from the browser with it, and it is in the Chrome Web Stor
 - Say if a choice under "Chosen while building" in `docs/SPEC.md` is wrong
 - Before anyone else can use the app: in the GitHub App's settings, make a private key (GitHub needs one to exist before the app can be installed) and delete the downloaded file. NomNom never uses it
 - Before a release: add the three secrets in `docs/notes/milestone-6.md`. Two of them are for an Android signing key. Keep a copy of that key somewhere safe: updates only install over an app signed with the same one
-- For the button: a Chrome Web Store developer account (a one-time fee)
+- For the button: a Chrome Web Store developer account (US$5, once), and the first upload (`docs/STORE.md`). The app needs a release before that
 - For the iPhone: a paid Apple developer account

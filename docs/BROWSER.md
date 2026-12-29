@@ -38,12 +38,7 @@ Browsers from Flatpak or Snap cannot start programs outside their sandbox, so th
 
 ## The Web Store
 
-Not there yet. It takes a developer account with a one-time fee and two-step sign-in. Then:
-
-1. `tool/pack-extension.sh`, and upload `NomNom-chrome.zip` without publishing it.
-2. The store may give the add-in an ID of its own. If it does, copy the public key from its Package page into `key` in `extension/manifest.json`, and the new ID into `extensionId` in `browser.dart` and into `windows/runner/nomnom-browser.json`. A test checks that the three agree.
-3. The store asks what each permission is for, and for a privacy policy.
-4. Point `buttonPage` in `lib/ui/settings_sheet.dart` to the store.
+Not there yet. The steps, the texts and the pictures are in `docs/STORE.md`.
 
 ## Left out
 

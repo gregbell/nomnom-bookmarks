@@ -55,6 +55,10 @@ The Mac and iPhone apps need a Mac with Xcode, and the Windows app needs Windows
 
 To change the Flutter version, run `nix flake update` and put the new version in `.flutter-version`, which is what the Windows build reads.
 
+## Privacy
+
+Nothing goes to us. [PRIVACY.md](PRIVACY.md) says what goes to GitHub, to the pages you save, and to a summary program if you use one.
+
 ## What is here
 
 - `CLAUDE.md`: project rules, read by Claude Code on start
@@ -65,6 +69,7 @@ To change the Flutter version, run `nix flake update` and put the new version in
 - `extension/`: the button for Chrome
 - `ios/ShareExtension/`: the iPhone's share sheet, in Swift
 - `design/screens/`: a picture of every screen
+- `design/store/`: pictures for the Chrome Web Store
 - `design/prototype/`: the clickable design. Open `phone.html` or `computer.html` in a browser
 - `assets/`: Gabarito and Onest fonts (SIL Open Font License) and the app icon. `tool/make-icons.sh` redraws the icon for each platform
 - `template-repo/`: what a user's new bookmarks repo starts with
