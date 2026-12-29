@@ -18,17 +18,24 @@ class SetupScope extends InheritedNotifier<Setup> {
   });
   static Setup of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SetupScope>()!.notifier!;
+
+  /// For taps: reads without rebuilding later.
+  static Setup read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SetupScope>()!.notifier!;
 }
 
-/// Signing in later, from the status line or Settings.
-Future<void> showSetup(BuildContext context) => showNomSheet<void>(
-  context,
-  name: 'Set up NomNom',
-  builder: (_) => const _SetupSheet(),
-);
+/// Signing in later, from the status line or Settings. Someone who is [signedIn]
+/// goes straight to the repos, for when the one in use cannot be opened.
+Future<void> showSetup(BuildContext context, {bool signedIn = false}) =>
+    showNomSheet<void>(
+      context,
+      name: 'Set up NomNom',
+      builder: (_) => _SetupSheet(signedIn),
+    );
 
 class _SetupSheet extends StatefulWidget {
-  const _SetupSheet();
+  const _SetupSheet(this.signedIn);
+  final bool signedIn;
   @override
   State<_SetupSheet> createState() => _SetupSheetState();
 }
@@ -42,7 +49,9 @@ class _SetupSheetState extends State<_SetupSheet> {
     final setup = SetupScope.of(context);
     if (!_started) {
       _started = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => setup.signIn());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => widget.signedIn ? setup.look() : setup.signIn(),
+      );
     } else if (setup.step == SetupStep.done) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
@@ -307,7 +316,16 @@ class _SetupStepsState extends State<SetupSteps> {
           ],
         );
       case SetupStep.looking || SetupStep.done:
-        return ('Looking for your links', 'This takes a moment.', [waiting]);
+        return setup.problem == null
+            ? ('Looking for your links', 'This takes a moment.', [waiting])
+            : (
+                'Looking for your links',
+                'That did not work. Your links are safe on this device.',
+                [
+                  MainButton('Try again', onTap: setup.look),
+                  _second('Start over', setup.cancel),
+                ],
+              );
       case SetupStep.install:
         return (
           'Give NomNom one repo',
@@ -372,16 +390,29 @@ class _SetupStepsState extends State<SetupSteps> {
               ),
             const SizedBox(height: 12),
             _Check(setup),
+            _second(
+              'Let NomNom open one you have',
+              () => openPage(setup.installPage),
+            ),
             if (setup.others.isNotEmpty) ..._existing(setup, text),
           ],
         );
       case SetupStep.choose:
         return (
-          'Which one has your links?',
-          'NomNom found more than one bookmarks repo.',
+          setup.found.length == 1
+              ? 'Use this repo?'
+              : 'Which one has your links?',
+          'Links on this device are added to the one you pick. Everyone who can '
+              'open that repo can see them.',
           [
             for (final repo in setup.found)
-              _RepoRow(repo, onTap: () => setup.use(repo)),
+              _RepoRow(
+                repo,
+                onTap: setup.busy ? null : () => setup.choose(repo),
+              ),
+            const SizedBox(height: 4),
+            _Check(setup),
+            _second('Make a new one', setup.makeNew),
           ],
         );
     }

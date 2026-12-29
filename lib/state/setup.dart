@@ -16,7 +16,7 @@ enum SetupStep {
   /// A code has to be typed on GitHub.
   code,
 
-  /// Asking GitHub what is there.
+  /// Asking GitHub what is there. With a [Setup.problem], that did not work.
   looking,
 
   /// NomNom has to be installed on the account.
@@ -25,7 +25,7 @@ enum SetupStep {
   /// Installed, but there is no bookmarks repo.
   create,
 
-  /// More than one bookmarks repo.
+  /// There are bookmarks repos, and NomNom may not pick one by itself.
   choose,
   done,
 }
@@ -65,20 +65,44 @@ class Setup extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Gives this sign-in a link that arrived. True when it was meant for it.
-  bool takeLink(Uri link) {
+  /// Takes a `nomnom://auth` link. Any web page can open one, so only the answer
+  /// to this sign-in counts.
+  void takeLink(Uri link) {
     final attempt = _attempt, waiting = _link;
-    if (attempt == null || waiting == null || !attempt.isAnswer(link)) {
-      return false;
+    if (attempt != null && waiting != null) {
+      if (attempt.isAnswer(link) && !waiting.isCompleted) {
+        waiting.complete(link);
+      }
+    } else if (step == SetupStep.start) {
+      // Phones close apps in the back, and the sign-in was only in memory.
+      _go(step, problem: 'That sign-in was interrupted. Please start again.');
     }
-    if (!waiting.isCompleted) waiting.complete(link);
-    return true;
+  }
+
+  /// Stops what is going on, and forgets who was signed in: the next person can
+  /// be somebody else. Returns the number of the new round.
+  int _startOver() {
+    _stop?.call();
+    _stop = _attempt = _link = device = null;
+    login = '';
+    _id = 0;
+    found = others = const [];
+    return ++_round;
+  }
+
+  /// Forgets the sign-in and the repo. The links stay on this device.
+  Future<void> signOut() async {
+    try {
+      await nom.signOut();
+    } on KeyringProblem catch (error) {
+      return nom.say(_words(error));
+    }
+    cancel();
   }
 
   Future<void> signIn() async {
     if (_account.signIn.needsCode) return signInWithCode();
-    final round = ++_round;
-    _stop?.call();
+    final round = _startOver();
     final attempt = _attempt = _account.signIn.start(
       useAppLink ? SignIn.appLink : SignIn.loopback,
     );
@@ -86,10 +110,9 @@ class Setup extends ChangeNotifier {
     if (useAppLink) {
       final link = _link = Completer<Uri>();
       answer = link.future;
-      _stop = null;
     } else {
       try {
-        final listening = await SignIn.listen();
+        final listening = await SignIn.listen(attempt);
         answer = listening.answer;
         _stop = listening.stop;
       } on SocketException {
@@ -102,9 +125,11 @@ class Setup extends ChangeNotifier {
       final link = await answer;
       if (round != _round) return;
       _go(SetupStep.looking);
-      await _account.keep(await _account.signIn.finish(attempt, link));
+      final tokens = await _account.signIn.finish(attempt, link);
+      if (round != _round) return;
+      await _account.keep(tokens);
       await look();
-    } on Exception catch (error) {
+    } catch (error) {
       if (round == _round) _go(SetupStep.start, problem: _words(error));
     }
   }
@@ -116,9 +141,7 @@ class Setup extends ChangeNotifier {
   /// For a computer with no browser. Not offered first: GitHub warns that codes
   /// can be used to trick people.
   Future<void> signInWithCode() async {
-    final round = ++_round;
-    _stop?.call();
-    _stop = null;
+    final round = _startOver();
     try {
       final code = device = await _account.signIn.startDevice();
       if (round != _round) return;
@@ -131,50 +154,69 @@ class Setup extends ChangeNotifier {
       _go(SetupStep.looking);
       await _account.keep(tokens);
       await look();
-    } on Exception catch (error) {
+    } catch (error) {
       if (round == _round) _go(SetupStep.start, problem: _words(error));
     }
   }
 
   void cancel() {
-    _round++;
-    _stop?.call();
-    _stop = null;
-    _attempt = null;
+    _startOver();
     _go(SetupStep.start);
   }
 
   /// Looks for the bookmarks repo. This makes a second device quick.
   Future<void> look() async {
-    final back = step == SetupStep.start ? SetupStep.install : step;
+    final round = _round;
+    final asked = const {
+      SetupStep.install,
+      SetupStep.create,
+      SetupStep.choose,
+    }.contains(step);
+    if (!asked) step = SetupStep.looking;
     busy = true;
     problem = null;
     notifyListeners();
     try {
       if (login.isEmpty) {
         final person = await _account.person();
+        if (round != _round) return;
         login = person.login;
         _id = person.id;
       }
       final repos = await _account.repos();
+      if (round != _round) return;
       found = repos.bookmarks;
       others = repos.others;
-      if (found.length == 1) return await use(found.single);
+      if (_sure case final repo?) return await use(repo);
       _go(
-        found.length > 1
+        found.isNotEmpty
             ? SetupStep.choose
             : repos.installed
             ? SetupStep.create
             : SetupStep.install,
       );
     } on SignedOut {
-      _go(SetupStep.start, problem: 'Please sign in again.');
-    } on Exception catch (error) {
-      _go(
-        back == SetupStep.looking ? SetupStep.install : back,
-        problem: _words(error),
-      );
+      if (round == _round) {
+        _go(SetupStep.start, problem: 'Please sign in again.');
+      }
+    } catch (error) {
+      if (round == _round) {
+        _go(asked ? step : SetupStep.looking, problem: _words(error));
+      }
     }
+  }
+
+  /// The repo to use without asking. The links on this device go there, so it has
+  /// to be the one that was used so far, or the only one and this person's own and
+  /// private. Somebody else can give this person access to a repo of theirs.
+  RepoInfo? get _sure {
+    final before = nom.repo;
+    if (before != null) {
+      return found.where((repo) => repo.name == before).firstOrNull;
+    }
+    final repo = found.length == 1 ? found.single : null;
+    final own = repo?.name.toLowerCase().startsWith('${login.toLowerCase()}/');
+    return repo != null && repo.private && own! ? repo : null;
   }
 
   /// GitHub's page for giving NomNom access.
@@ -202,23 +244,30 @@ class Setup extends ChangeNotifier {
     await use(repo);
   });
 
+  /// None of the [found] repos will do.
+  void makeNew() => _go(SetupStep.create);
+
+  /// Uses one of the [found] repos. Only ever after a tap.
+  Future<void> choose(RepoInfo repo) => _work(() => use(repo));
+
   Future<void> use(RepoInfo repo) async {
     _go(SetupStep.done);
     await nom.useRepo(repo);
   }
 
   Future<void> _work(Future<void> Function() body) async {
+    final round = _round, from = step;
     busy = true;
     problem = null;
     notifyListeners();
     try {
       await body();
-    } on Exception catch (error) {
-      _go(step, problem: _words(error));
+    } catch (error) {
+      if (round == _round) _go(from, problem: _words(error));
     }
   }
 
-  static String _words(Exception error) => switch (error) {
+  static String _words(Object error) => switch (error) {
     Offline() => 'GitHub could not be reached. Check your connection.',
     GitHubTrouble(status: 422) => 'You already have a repo with that name.',
     NoAccess() => 'GitHub did not allow that.',
@@ -226,13 +275,14 @@ class Setup extends ChangeNotifier {
       'GitHub asked NomNom to wait. Try again in a few minutes.',
     SignInProblem(:final reason) => '$reason.',
     KeyringProblem(:final reason) => '$reason. Unlock it and try again.',
+    FileSystemException() =>
+      'NomNom could not write to this device. Is it full?',
     _ => 'Something went wrong at GitHub. Try again.',
   };
 
   @override
   void dispose() {
-    _round++;
-    _stop?.call();
+    _startOver();
     super.dispose();
   }
 }

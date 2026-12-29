@@ -233,8 +233,9 @@ class _GitHub extends StatelessWidget {
       ),
     );
     if ((yes ?? false) && context.mounted) {
+      final setup = SetupScope.read(context);
       Navigator.of(context).pop();
-      await nom.signOut();
+      await setup.signOut();
     }
   }
 }

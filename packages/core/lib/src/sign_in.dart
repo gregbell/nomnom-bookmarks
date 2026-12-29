@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 
 import 'github.dart';
+import 'web_address.dart';
 
 /// One GitHub sign-in. Goes in the system keychain and nowhere else.
 class Tokens {
@@ -73,13 +74,15 @@ class Attempt {
   final Uri redirect;
   final String _state, _verifier;
 
-  /// Whether [link] is GitHub coming back for this attempt. Some Linux tools
+  /// Whether [link] is GitHub coming back for this attempt, and not a web page or
+  /// program that only knows where NomNom waits. Some Linux tools
   /// add a slash (`nomnom://auth/`), so compare the parts.
   bool isAnswer(Uri link) =>
       link.scheme == redirect.scheme &&
       link.host == redirect.host &&
       link.port == redirect.port &&
-      link.path.replaceFirst(RegExp(r'/$'), '') == redirect.path;
+      link.path.replaceFirst(RegExp(r'/$'), '') == redirect.path &&
+      wordsOf(link)['state'] == _state;
 }
 
 typedef DeviceCode = ({
@@ -129,21 +132,27 @@ class SignIn {
 
   /// Listens on this computer for GitHub coming back, only while signing in.
   /// Throws a [SocketException] when the port is taken: use [startDevice] then.
-  static Future<({Future<Uri> answer, void Function() stop})> listen() async {
+  static Future<({Future<Uri> answer, void Function() stop})> listen(
+    Attempt attempt,
+  ) async {
     final server = await HttpServer.bind(
       InternetAddress.loopbackIPv4,
       loopback.port,
     );
     final answer = Completer<Uri>();
     server.listen((request) async {
-      final isAnswer = request.uri.path == loopback.path;
+      final link = loopback.replace(
+        path: request.uri.path,
+        query: request.uri.query,
+      );
+      final isAnswer = attempt.isAnswer(link);
       request.response
         ..statusCode = isAnswer ? 200 : 404
         ..headers.contentType = ContentType.html
         ..write(isAnswer ? _donePage : '');
       await request.response.close();
       if (isAnswer && !answer.isCompleted) {
-        answer.complete(loopback.replace(query: request.uri.query));
+        answer.complete(link);
         await server.close();
       }
     });
@@ -159,8 +168,8 @@ class SignIn {
   }
 
   Future<Tokens> finish(Attempt attempt, Uri link) async {
-    final answer = link.queryParameters;
-    if (!attempt.isAnswer(link) || answer['state'] != attempt._state) {
+    final answer = wordsOf(link);
+    if (!attempt.isAnswer(link)) {
       throw const SignInProblem('That answer was not for this sign-in');
     }
     final code = answer['code'];
@@ -195,12 +204,15 @@ class SignIn {
   /// For a computer with no browser, or when the port is taken.
   Future<DeviceCode> startDevice() async {
     final json = await _post('/login/device/code', {'client_id': clientId});
-    return (
-      code: json['user_code'] as String,
-      page: Uri.parse(json['verification_uri'] as String),
-      secret: json['device_code'] as String,
-      pause: Duration(seconds: json['interval'] as int),
-      until: DateTime.now().add(Duration(seconds: json['expires_in'] as int)),
+    return understand(
+      'the code',
+      () => (
+        code: json['user_code'] as String,
+        page: Uri.parse(json['verification_uri'] as String),
+        secret: json['device_code'] as String,
+        pause: Duration(seconds: json['interval'] as int),
+        until: DateTime.now().add(Duration(seconds: json['expires_in'] as int)),
+      ),
     );
   }
 
@@ -271,17 +283,18 @@ class SignIn {
     return _read(json, viaDevice: viaDevice);
   }
 
-  Tokens _read(Map<String, dynamic> json, {required bool viaDevice}) {
-    final seconds = json['expires_in'] as int?;
-    return Tokens(
-      access: json['access_token'] as String,
-      refresh: json['refresh_token'] as String?,
-      until: seconds == null
-          ? null
-          : DateTime.now().add(Duration(seconds: seconds)),
-      viaDevice: viaDevice,
-    );
-  }
+  Tokens _read(Map<String, dynamic> json, {required bool viaDevice}) =>
+      understand('a sign-in', () {
+        final seconds = json['expires_in'] as int?;
+        return Tokens(
+          access: json['access_token'] as String,
+          refresh: json['refresh_token'] as String?,
+          until: seconds == null
+              ? null
+              : DateTime.now().add(Duration(seconds: seconds)),
+          viaDevice: viaDevice,
+        );
+      });
 
   Future<Map<String, dynamic>> _post(
     String path,
@@ -301,7 +314,8 @@ class SignIn {
       final body = await utf8.decodeStream(response).timeout(limit);
       // Refusals come with status 200 and an "error" field. Anything else that
       // is not an answer is GitHub having trouble, not the end of a sign-in.
-      return jsonDecode(body) as Map<String, dynamic>;
+      final json = jsonDecode(body);
+      return json is Map<String, dynamic> ? json : throw const Offline();
     } on IOException {
       throw const Offline();
     } on TimeoutException {

@@ -23,7 +23,7 @@ Do not commit the secret. Pass both values at build time with `--dart-define-fro
 
 1. Make a random `state` and a PKCE verifier. Open the **system browser**, never an embedded one, at `https://github.com/login/oauth/authorize` with `client_id`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method=S256` and `scope=offline_access` (asks for an expiring token plus a refresh token).
 2. Return to the app. Phones and Mac: `nomnom://auth`. Linux and Windows: a listener on `127.0.0.1:47823`, open only while signing in.
-3. Check `state`, then POST to `https://github.com/login/oauth/access_token` with `client_id`, `client_secret`, `code`, `redirect_uri` and `code_verifier`.
+3. Check `state`. Ignore an answer with another one and keep waiting: any web page can call the listener or open a `nomnom://auth` link. Then POST to `https://github.com/login/oauth/access_token` with `client_id`, `client_secret`, `code`, `redirect_uri` and `code_verifier`.
 
 Both callbacks were proven against the real GitHub on December 28, 2026 (`docs/notes/milestone-1.md`). The port has to match the registered one, so if 47823 is busy, use device flow.
 

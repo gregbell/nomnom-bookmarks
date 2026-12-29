@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/nom.dart';
 import '../theme/theme.dart';
-import 'open.dart';
 import 'welcome.dart';
 
 /// One quiet line under the title, and only when there is something to say.
@@ -83,7 +82,7 @@ class StatusLine extends StatelessWidget {
     SyncState.noAccess => (
       'NomNom can’t open your bookmarks repo.',
       'Fix it',
-      () => openPage(Uri.parse('https://github.com/settings/installations')),
+      () => showSetup(context, signedIn: true),
     ),
     SyncState.newer => (
       'Your links need a newer NomNom. Changes stay on this device.',

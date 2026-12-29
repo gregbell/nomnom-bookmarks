@@ -63,7 +63,9 @@ class _NomNomAppState extends State<NomNomApp> with WidgetsBindingObserver {
   }
 
   void _take(Incoming link) {
-    if (link.uri case final uri? when widget.setup.takeLink(uri)) return;
+    if (link.uri case final uri? when uri.host == SignIn.appLink.host) {
+      return widget.setup.takeLink(uri);
+    }
     _waiting = link;
     _showWaiting();
   }
@@ -80,7 +82,8 @@ class _NomNomAppState extends State<NomNomApp> with WidgetsBindingObserver {
       if (link.address == null) {
         return widget.nom.say('There is no web address in that');
       }
-      navigator.popUntil((route) => route.isFirst);
+      // Any page can do this at any moment, so what someone is typing stays.
+      navigator.popUntil((route) => route.isFirst || holdsWork(route));
       showSave(navigator.context, address: link.address, title: link.title);
     }
 
@@ -146,9 +149,9 @@ class SystemBars extends StatelessWidget {
 class Incoming {
   Incoming.uri(Uri this.uri)
     : address = uri.host == 'save'
-          ? addressIn(uri.queryParameters['url'] ?? '')
+          ? addressIn(wordsOf(uri)['url'] ?? '')
           : null,
-      title = _tidy(uri.queryParameters['title']);
+      title = _tidy(wordsOf(uri)['title']);
 
   Incoming.shared(String text, {String? subject})
     : uri = null,

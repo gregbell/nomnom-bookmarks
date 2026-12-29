@@ -83,6 +83,36 @@ void main() {
     await signIn.finish(attempt, answer.replace(path: '/'));
   });
 
+  test('a web page that calls the port does not end the sign-in', () async {
+    final attempt = signIn.start(SignIn.loopback);
+    final listening = await SignIn.listen(attempt);
+    Future<int> call(String query) async {
+      final client = HttpClient();
+      final request = await client.getUrl(
+        Uri.parse('${SignIn.loopback}$query'),
+      );
+      final status = (await request.close()).statusCode;
+      client.close();
+      return status;
+    }
+
+    for (final other in ['', '?code=x&state=y', '?error=no', '?state=%ff']) {
+      expect(await call(other), 404, reason: other);
+    }
+    final answer = await browse(attempt.page);
+    expect(await call('?${answer.query}'), 200);
+    await signIn.finish(attempt, await listening.answer);
+  });
+
+  test('an answer that is not from GitHub is trouble, not a crash', () async {
+    final it = await signedIn();
+    hub.alwaysAnswer = 200;
+    for (final ask in [it.person, it.repos, () => it.find('greg/bookmarks')]) {
+      await expectLater(ask(), throwsA(isA<GitHubTrouble>()));
+    }
+    expect(await it.isPublic('greg/bookmarks'), isNull);
+  });
+
   test('signs in with a code', () async {
     final tokens = await signIn.finishDevice(await signIn.startDevice());
     expect(tokens.viaDevice, isTrue);
