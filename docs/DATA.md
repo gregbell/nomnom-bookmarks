@@ -42,14 +42,28 @@ Writing rules, so diffs stay small and two devices produce identical bytes:
 
 ## On the device
 
-Three things in the app's data folder: the **current** files, the **base** (files as of the last sync, with that commit's SHA), and settings. Changes are whatever differs between current and base, so there is no separate queue to go wrong. A few thousand links fit in memory: no database is needed. Write to a temporary file, then rename.
+Three things for each GitHub account, in a folder of its own: the **current** files, the **base** (files as of the last sync, with that commit's SHA), and settings. Changes are whatever differs between current and base, so there is no separate queue to go wrong. A few thousand links fit in memory: no database is needed. Write to a temporary file, then rename.
 
 Current and base sometimes have to change together (step 4 below). Write both to a new folder, then rename one small file that says which folder is in use. A crash leaves either the old pair or the new pair, never one of each.
+
+```
+settings.json                what belongs to the device, and which account is in use
+accounts/719/                one account, by its GitHub number, because names can change
+  settings.json              its name and repo
+  state                      which numbered folder is in use
+  12/current/2026.jsonl
+  12/base/2026.jsonl
+accounts/none/               links saved while nobody is signed in
+```
+
+Links of different accounts never mix. Switching is one change to `settings.json`. Links in `none` join the next account that uses a repo: the folder is renamed to that account's, or moved into it and then merged by the rules below. The rename comes first, so if the app is closed halfway, they are that account's already and nobody else can get them.
+
+The first versions had one set of links, without an account. Those move to `accounts/@greg/`, after the owner of their repo, and get the number when that person signs in again.
 
 **Two programs use this folder:** the app and the `nomnom` command. Two operating system file locks keep them from undoing each other's work. The system releases a lock if its program dies.
 
 - **Files lock.** Hold it for every change: take the lock, read the files again, change them, write, let go. Never hold it during a network call, so saving a link never waits for GitHub.
-- **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token.
+- **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token. Switching accounts takes it too, and a sync looks up its repo after it has the lock. That way no sync sees the links of one account and the repo of another.
 
 After each change a program also writes a file called `changed`. The app watches it, so a link saved in a terminal shows up in the open window.
 

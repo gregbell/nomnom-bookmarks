@@ -4,7 +4,7 @@ What NomNom can be in the middle of, what moves it on, and what the person sees.
 
 Three rules hold everywhere:
 
-- **Links are on this device in every state.** Nothing here can remove one.
+- **Links are on this device in every state.** Nothing here can remove one. Signing out only puts them away.
 - **Late answers are ignored.** Each sign-in has a number. An answer that belongs to an older number, because someone cancelled or signed out, changes nothing.
 - **The list shows what is on disk.** A sync and an edit can end in any order, so the app reads the links again after either, instead of showing what one of them returned.
 
@@ -27,9 +27,9 @@ What looking finds, first match wins:
 
 | GitHub has | Then |
 | --- | --- |
-| The repo this device already uses | done |
-| Exactly one bookmarks repo, private, in this person's own account, and this device uses none yet | done |
-| Any other bookmarks repo: public, somebody else's, or more than one | choose. This device's links go there, so it takes a tap |
+| The repo this account used on this device before | done, unless it is public or somebody else's and links would join it (see Accounts) |
+| Exactly one bookmarks repo, private, in this person's own account, and this account is new here | done |
+| Any other bookmarks repo: public, somebody else's, or more than one | choose. Links can go there, so it takes a tap |
 | No bookmarks repo, but NomNom is installed | create |
 | NomNom is not installed | install |
 
@@ -37,7 +37,21 @@ Also:
 
 - **Every sign-in starts empty.** Signing out, cancelling and signing in all forget the last person's name and repos.
 - **A phone can close the app while the browser is open.** The answer then arrives with no sign-in waiting. The first screen says that it was interrupted.
-- **Signing out** forgets the sign-in and the repo. Links stay, and join the next repo that is used. If the keyring is locked, nobody is signed out and the app says so.
+- **Signing out** forgets the sign-in and puts the links away. If the keyring is locked, nobody is signed out and the app says so.
+
+## Accounts
+
+**Every GitHub account has its own links on this device, and switching accounts switches all of them.** Nothing goes from one account to another. What an account left behind, with changes that were not synced yet, is back when that account is.
+
+| Someone | Then |
+| --- | --- |
+| Signs out | The first screen, and no links. They are still on this device, out of sight |
+| Signs in with the same account again | The same links at once, also offline, and then a sync |
+| Signs in with another account | That account's links and repo. The first account's stay put away |
+| Signs in with another account by accident, because the browser was signed in as somebody else | The same, and a message says whose links these are. Until a repo is used, everything stays as it was, so Cancel is safe |
+| Saves links before anyone signs in, or while signed out | They belong to nobody yet, and join the account whose repo is used next. If that repo is public or somebody else's, it takes a tap first |
+
+A switch waits for the sync that is under way, and a sync looks up its repo only when nothing can switch any more. So one sync never sees two accounts.
 
 ## Syncing
 
@@ -98,7 +112,3 @@ A link saved without its page keeps the host as its title, and its `id` goes on 
 | Was being read when the app closed, three times | Left alone. A page that takes the app down must not do so at every start |
 
 The Android share screen and the iPhone share sheet add to the same list, so it is always changed on disk, under the lock.
-
-## Not decided
-
-- **Another GitHub account signs in while links are on the device.** For now the links join that account's repo, the same as after "Look around first".

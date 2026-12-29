@@ -20,6 +20,8 @@ Greg, and people like him: comfortable with GitHub, fond of the old Delicious, a
 
 **Work offline.** Everything except fetching titles and syncing works without a connection.
 
+**Switch GitHub accounts.** Each account has its own links on the device. Signing in with another one switches all of them, and nothing goes from one account to the other (`docs/STATES.md`).
+
 ## Ways to save
 
 | Where | How |
@@ -92,6 +94,11 @@ Greg, December 28, 2026:
 2. License: MIT.
 3. App ID: `io.github.gregbell.nomnom` on every platform. It needs no domain, and Flathub requires at least three parts.
 4. New users' bookmark repos are private by default, with the choice shown on GitHub's own form.
+
+Greg, December 29, 2026:
+
+5. Switching GitHub accounts switches the whole set of bookmarks. Everything kept on the device belongs to one account.
+6. The button for Chrome goes in the Chrome Web Store.
 
 ## Name
 
