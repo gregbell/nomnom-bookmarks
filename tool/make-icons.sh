@@ -29,6 +29,9 @@ for size in 16 32 64 128 256 512 1024; do
     -extent "${size}x$size" -define png:exclude-chunks=date,time "$mac/app_icon_$size.png"
 done
 
+# The button for Chrome
+for size in 16 32 48 128; do png "$rounded" "extension/icons/$size.png" "$size"; done
+
 # Windows: one .ico with every size Explorer asks for.
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT

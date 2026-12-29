@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "NomNom Bookmarks",
+  "version": "0.1.0",
+  "description": "Save the page you are on, with tags. Needs the free NomNom app on this computer.",
+  "homepage_url": "https://github.com/gregbell/nomnom-bookmarks",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs1bCgKxsQ/+Yrc5Jgl0oASmopQiH5W6HH+MFoTB5UkfATQHosNN8YLtzu1EaPG27BcfpZkzo4G0Kv5UBzDrRtij9h6442NpzagK93wBwfwG2EXhc+fIZn8+axbxMB+IictJQE0M/srRHqAaDaMYxi7B1iS0v5dJSzpGEkyKuIuG2Coxgr4UXzqpnu9ajZejV8lqN4d2WiEwKtqJ9uWU5hBFCUtk31IzcOKSfRODsJIWR4LZ9rRNK2rK7P6Oiy/rGfRrH5exDAa+ouMItL6V5a/ThxdXeGcBGWHL3fJ9BjAxV/eEIBi6IN7LT4mgyfVqN7ciqkt5udhcvNJ3jDB1tFwIDAQAB",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save in NomNom",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

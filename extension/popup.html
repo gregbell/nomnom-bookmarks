@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>NomNom Bookmarks</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <form id="link" hidden>
+      <h1 id="heading">New link</h1>
+      <div class="page">
+        <div id="tile" aria-hidden="true"></div>
+        <div>
+          <textarea id="title" rows="1" aria-label="Title"></textarea>
+          <p id="host"></p>
+        </div>
+      </div>
+      <div class="well">
+        <textarea id="description" rows="2" aria-label="Description" placeholder="Description"></textarea>
+        <p id="from"></p>
+      </div>
+      <div id="tags">
+        <input id="tag" aria-label="Add a tag" placeholder="Add a tag" autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="suggestions"></div>
+      <footer>
+        <p id="problem" role="alert"></p>
+        <button id="save" class="main">Save link</button>
+      </footer>
+    </form>
+    <div id="note" role="status" hidden>
+      <img src="icons/128.png" alt="" width="64" height="64" />
+      <h1 id="note-title"></h1>
+      <p id="note-text"></p>
+      <a id="get" class="main" href="https://github.com/gregbell/nomnom-bookmarks#install" target="_blank" hidden>Get NomNom</a>
+    </div>
+  </body>
+</html>
