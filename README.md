@@ -14,7 +14,7 @@ Files are on the [releases page](https://github.com/gregbell/nomnom-bookmarks/re
 | Android | `NomNom-android.apk` | Open the file and allow installing from your browser |
 | Mac | `NomNom-mac.zip` | Move the app to Applications. It has no paid Apple signature, so macOS blocks it once: allow it in System Settings, Privacy & Security |
 | Windows | `NomNom-windows.zip` | Unpack it anywhere and open `nomnom-app.exe`. Windows warns about an unknown publisher: choose More info, then Run anyway |
-| iPhone | | Through TestFlight, later |
+| iPhone | `NomNom-iphone.ipa` | Sign it with your own Apple account first (`docs/notes/milestone-5.md`). With a free account it runs for 7 days at a time. TestFlight comes later |
 
 The `nomnom` command comes along on computers. On Linux it is the AppImage itself (`./NomNom-x86_64.AppImage save https://example.com`), on Windows `nomnom.exe`, and on a Mac `NomNom.app/Contents/Helpers/nomnom`. On Mac and Windows it saves and lists, and the app does the syncing.
 

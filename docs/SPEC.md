@@ -47,7 +47,7 @@ Off unless the device can do it. The button is hidden when nothing is available.
 | Device | Uses |
 | --- | --- |
 | Computer | A command the user picks in Settings: Claude Code, Ollama, or their own. The app detects which are installed |
-| iPhone | Apple's on-device model, where supported |
+| iPhone | Apple's on-device model, where supported (iOS 26, Apple Intelligence on) |
 | Android | Nothing yet. Google's on-device kit reports usage to Google (`docs/notes/milestone-4.md`) |
 
 - The app extracts readable text, trims it to what the model can take, and passes it on standard input. Never put page text or the URL into a shell string. Start the command with an argument list.
@@ -74,6 +74,8 @@ Greg asked to keep going without stopping, so the suggested answers became the b
 4. On import, each browser folder name becomes a tag, except the browser's own, such as "Bookmarks bar".
 5. Codex is left out of the summary tools. It cannot run with all its tools off (`docs/notes/milestone-3.md`). People can still set it as their own command.
 6. Android has no summaries. Google's kit keeps the text on the phone but sends usage metrics to Google, with no documented way to turn that off. That breaks the rule against analytics.
+7. On an iPhone the share sheet cannot see the saved links. Sharing an address that is saved already adds the new tags and leaves the rest alone. The link reaches GitHub the next time the app opens.
+8. The Mac app is not sandboxed, because it runs the summary command people choose. That rules out the Mac App Store.
 
 ## Decided
 

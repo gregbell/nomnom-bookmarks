@@ -2,7 +2,7 @@
 
 December 28, 2026.
 
-GitHub Actions packs every app on each push: `NomNom-x86_64.AppImage`, `NomNom-android.apk`, `NomNom-mac.zip` and `NomNom-windows.zip`.
+GitHub Actions packs every app on each push: `NomNom-x86_64.AppImage`, `NomNom-android.apk`, `NomNom-mac.zip`, `NomNom-windows.zip` and `NomNom-iphone.ipa`.
 
 ## Making a release
 

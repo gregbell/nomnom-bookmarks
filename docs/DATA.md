@@ -53,6 +53,10 @@ Current and base sometimes have to change together (step 4 below). Write both to
 
 After each change a program also writes a file called `changed`. The app watches it, so a link saved in a terminal shows up in the open window.
 
+### The iPhone's inbox
+
+The iPhone's share sheet is a separate program and cannot open the app's folder. A tap on Save writes one JSON file to `inbox/` in a folder that both can open, with `url`, `title`, `description`, `description_from`, `tags` and `added`. The app moves it into the links when it starts or comes back to the front, and deletes the file only after the link is on disk. A file it cannot read stays. If the address is saved already, only new tags are added, because the person did not see what was there. `tags.json` next to it holds the names of the tags in use, for suggestions.
+
 ## Sync
 
 Runs on start, on return to the app, a few seconds after a change, and on pull-to-refresh.

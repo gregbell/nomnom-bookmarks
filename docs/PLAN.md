@@ -34,20 +34,21 @@ Phone layout matching the screens, share menu. No summaries (`docs/notes/milesto
 
 Done when: sharing a page from the browser takes two taps, works offline, and syncs later.
 
-## 5. iPhone
+## 5. iPhone (built December 28, 2026. Not on a phone yet)
 
-Share extension first: it only writes to a shared inbox, and the app does the network work. Then the full app, then TestFlight from CI. Needs Greg's paid Apple developer account (US$99 a year).
+A share sheet that only writes to a shared inbox, the full app, and summaries with Apple's model. Tested in a simulator (`docs/notes/milestone-5.md`). TestFlight needs Greg's paid Apple developer account (US$99 a year).
 
 Done when: the app is on Greg's phone through TestFlight.
 
-## 6. Mac and Windows
+## 6. Mac and Windows (built December 28, 2026. No release yet)
 
 Packaging, signing where it is worth it, releases on GitHub. Linux as an AppImage and a Nix package. Not Flatpak: its sandbox keeps the app from running the user's own summary command.
+
+How to make a release: `docs/notes/milestone-6.md`.
 
 ## What only Greg can do
 
 - Say if a choice under "Chosen while building" in `docs/SPEC.md` is wrong
 - Before anyone else can use the app: in the GitHub App's settings, make a private key (GitHub needs one to exist before the app can be installed) and delete the downloaded file. NomNom never uses it
-- Before a release: put the client secret in the repo's Actions secrets
-- Before an Android release: make a signing key and keep a copy safe (`android/key.properties.example`). Updates only install over an app signed with the same key
-- Apple account, before milestone 5
+- Before a release: add the three secrets in `docs/notes/milestone-6.md`. Two of them are for an Android signing key. Keep a copy of that key somewhere safe: updates only install over an app signed with the same one
+- For the iPhone: a paid Apple developer account
