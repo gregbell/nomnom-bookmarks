@@ -199,10 +199,17 @@ class TestApp {
     );
   }
 
+  bool get _busy =>
+      nom.sync == SyncState.syncing ||
+      setup.busy ||
+      setup.step == SetupStep.looking && setup.problem == null;
+
   /// Lets files, HTTP and animations finish. Files and HTTP need real time, and
-  /// animations need frames.
+  /// animations need frames. A slow computer gets more of both.
   Future<void> settle([int rounds = 25]) async {
-    for (var i = 0; i < rounds; i++) {
+    var quiet = 0;
+    for (var i = 0; i < rounds || (quiet < 5 && i < 1000); i++) {
+      quiet = _busy ? 0 : quiet + 1;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 6)),
       );

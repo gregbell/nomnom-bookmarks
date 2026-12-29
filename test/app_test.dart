@@ -98,7 +98,7 @@ void main() {
         browser: false,
       );
       await app.tap(find.text('Continue with GitHub'));
-      await app.settle(40);
+      await app.until(() => app.nom.repo != null);
       expect(app.nom.repo, 'greg/bookmarks');
     });
 
@@ -110,7 +110,7 @@ void main() {
         before: (hub) => hub.addBookmarksRepo(),
       );
       await app.tap(find.text('Continue with GitHub'));
-      await app.settle(40);
+      await app.until(() => app.nom.repo != null);
       expect(app.nom.repo, 'greg/bookmarks');
       expect(app.opened, isEmpty);
     });
@@ -356,10 +356,13 @@ void main() {
       expect(find.text('New link'), findsOneWidget);
       expect(find.text('Links'), findsNothing);
       expect(app.nom.all, hasLength(4));
+      String? said;
+      app.nom.addListener(() {
+        if (!app.left) said = app.nom.toast?.text ?? said;
+      });
       await app.tap(find.text('Save link'));
-      expect(find.text('Nom nom. Link saved'), findsOneWidget);
-      expect(app.left, isFalse);
       await app.until(() => app.left);
+      expect(said, 'Nom nom. Link saved');
       expect(app.remote.find('https://example.org/shared')!.title, 'Shared');
     });
 
@@ -501,6 +504,7 @@ void main() {
       await tester.ensureVisible(find.text('Sign out'));
       await app.tap(find.text('Sign out'));
       await app.tap(find.text('Sign out').last);
+      await app.until(() => app.nom.welcome);
       expect(find.textContaining('Save the good'), findsOneWidget);
       final here = await tester.runAsync(app.nom.folder.load);
       expect(here!.links, hasLength(4));
