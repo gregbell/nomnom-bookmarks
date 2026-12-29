@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,6 +201,7 @@ class TestApp {
   }
 
   bool get _busy =>
+      Folder.busy ||
       nom.sync == SyncState.syncing ||
       setup.busy ||
       setup.step == SetupStep.looking && setup.problem == null;
@@ -207,8 +209,10 @@ class TestApp {
   /// Lets files, HTTP and animations finish. Files and HTTP need real time, and
   /// animations need frames. A slow computer gets more of both.
   Future<void> settle([int rounds = 25]) async {
+    // Long enough for a sync that waits a moment after an edit.
+    final enough = min(rounds, 15);
     var quiet = 0;
-    for (var i = 0; i < rounds || (quiet < 5 && i < 1000); i++) {
+    for (var i = 0; i < rounds || (quiet < enough && i < 1000); i++) {
       quiet = _busy ? 0 : quiet + 1;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 6)),

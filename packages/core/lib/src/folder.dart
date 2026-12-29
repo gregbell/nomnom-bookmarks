@@ -155,6 +155,9 @@ class Folder {
   // queue here first.
   static final _queues = <String, Future<void>>{};
 
+  /// Whether anything is being read or written. For tests.
+  static bool get busy => _queues.isNotEmpty;
+
   Future<T?> _lock<T>(
     String name,
     Future<T> Function() body, {
