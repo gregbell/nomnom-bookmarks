@@ -39,12 +39,13 @@ The targets were added by a script, on Linux, with the `xcodeproj` Ruby gem. Nob
 Any Apple account can sign an app for its own phone. Apple's limits: the app stops opening after 7 days until it is installed again, and a phone takes 3 such apps.
 
 1. Get `NomNom-iphone.ipa`: the `iphone` download of a Build run on GitHub, or `tool/pack-iphone.sh` on a Mac.
-2. NixOS: `services.usbmuxd.enable = true;`, so the computer can talk to the phone. Plug it in, unlock it and tap Trust.
-3. `nix run nixpkgs#impactor`, sign in with an Apple account, open the file and install.
-4. On the phone: Settings, Privacy & Security, Developer Mode on. Then Settings, General, VPN & Device Management, and trust the account.
+2. NixOS: `services.usbmuxd.enable = true;`, so the computer can talk to the phone. Plug it in, unlock it and tap Trust. The phone needs a passcode.
+3. `nix run github:nab138/iloader/v2.4.8`, sign in with an Apple account, select the phone, then Import IPA. Look for a newer version first: Apple changes its sign-in now and then, and only a recent iloader keeps up. The one in nixpkgs (2.4.2) is too old.
+4. On the phone: Settings, General, VPN & Device Management, and trust the account. Then Settings, Privacy & Security, Developer Mode on.
+5. Open NomNom. A build from GitHub without a version tag has no client secret, so it signs in with a code to type at github.com/login/device.
 
 Installing again within or after the 7 days keeps the links and the sign-in, as long as the same Apple account signs.
 
-Read in Impactor's source (2.7.3): the password goes to Apple only. A server run by volunteers (`ani.f1sh.me` or `mac-ani.jkcoxson.com`) supplies the numbers that make the computer look like a Mac. Its project was archived on December 4, 2026, so it may stop working. It adds the account's code to the app's ID and to the name of the shared folder. The app reads the new name from Apple's profile (`sharedGroup` in `store.dart`, and `Draft.swift`).
+Read in iloader's source (2.4.8, December 29, 2026): it talks to Apple for the sign-in. A server run by its maker (`ani.iloader.app`) supplies the numbers that make the computer look like a Mac; Settings has others to choose from. It adds the account's code to the app's ID and to the name of the shared folder. The app reads the new name from Apple's profile (`sharedGroup` in `store.dart`, and `Draft.swift`). Impactor, which these notes named before, was archived.
 
 **Not checked:** any of this on a real phone.
