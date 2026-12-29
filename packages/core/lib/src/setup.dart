@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'account.dart';
 import 'folder.dart';
 import 'github.dart';
+import 'library.dart';
 import 'secret_service.dart';
 import 'sign_in.dart';
 import 'sync.dart';
@@ -105,10 +106,21 @@ Future<Repo?> chosenRepo(Folder folder, GitHub github) async {
   );
 }
 
+/// Syncs the links in use with their repo, and returns them. Null when the other
+/// program is already busy with it.
+///
+/// Which repo that is gets read under the sync lock. Switching accounts takes
+/// the same lock, so links never go to the repo of another account.
+Future<Library?> syncChosen(Account account) => account.folder.sync(() async {
+  final repo = await chosenRepo(account.folder, account.github);
+  if (repo == null) return account.folder.load();
+  return Syncer(account.folder, repo).run();
+});
+
 /// Syncs once. False when nobody is signed in or no repo is chosen yet, or
 /// when the other program is already busy with it.
 Future<bool> syncOnce(Account account) async {
   final repo = await chosenRepo(account.folder, account.github);
   if (repo == null || !await account.signedIn) return false;
-  return await Syncer(account.folder, repo).sync() != null;
+  return await syncChosen(account) != null;
 }

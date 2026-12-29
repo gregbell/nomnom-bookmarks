@@ -22,14 +22,17 @@ class Syncer {
   static const _tries = 5;
 
   /// Returns the links afterwards, or null when another program is syncing.
-  Future<Library?> sync() => folder.sync(() async {
+  Future<Library?> sync() => folder.sync(run);
+
+  /// Syncs while the caller holds the sync lock.
+  Future<Library> run() async {
     for (var attempt = 1; ; attempt++) {
       final done = await _once();
       if (done != null) return done;
       if (attempt == _tries) throw const GitHubTrouble(409, 'a busy branch');
       await Future<void>.delayed(wait * (attempt * Random().nextDouble()));
     }
-  });
+  }
 
   /// Null means someone else pushed in the meantime.
   Future<Library?> _once() async {

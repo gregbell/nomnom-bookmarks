@@ -60,7 +60,8 @@ void main() {
 
   test('another program looks at a file for a moment', () async {
     await folder.edit((l) => l.put([link(1)]));
-    final file = File('${temp.path}/0/current/2026.jsonl');
+    final set = '${temp.path}/accounts/none';
+    final file = File('$set/0/current/2026.jsonl');
     final scanner = file.openSync();
     Timer(const Duration(milliseconds: 150), scanner.closeSync);
     await folder.edit((l) => l.put([link(2)]));
@@ -72,7 +73,7 @@ void main() {
     expect((await folder.load()).links, hasLength(2));
     slow.closeSync();
     await folder.replace((now, base) => (now, base));
-    expect(Directory('${temp.path}/0').existsSync(), isFalse);
+    expect(Directory('$set/0').existsSync(), isFalse);
   });
 
   test('nobody else on this computer can look inside', () async {

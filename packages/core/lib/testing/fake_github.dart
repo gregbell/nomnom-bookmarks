@@ -136,6 +136,10 @@ class FakeGitHub {
 
   /// The person whose account this is.
   String login = 'greg';
+
+  /// Everyone has a number of their own.
+  int get id => _ids.putIfAbsent(login, () => 719 + _ids.length);
+  final _ids = {'greg': 719};
   final repos = <String, FakeRepo>{};
 
   /// Whether the app is installed, and which repos it can open.
@@ -236,7 +240,7 @@ class FakeGitHub {
       return (401, {'message': 'Bad credentials'});
     }
     final json = body.isEmpty ? null : jsonDecode(body);
-    if (path == '/user') return (200, {'login': login, 'id': 719});
+    if (path == '/user') return (200, {'login': login, 'id': id});
     if (path == '/user/installations') {
       return (
         200,

@@ -60,7 +60,7 @@ class Account {
     await store.write(tokens.encode());
   }
 
-  /// Forgets the sign-in on this device. Links stay.
+  /// Forgets the sign-in on this device. For the links, see [Folder.leave].
   Future<void> signOut() => folder.syncWhenFree(() async {
     final tokens = Tokens.decode(await store.read());
     _last = null;
@@ -102,7 +102,7 @@ class Account {
   }
 
   /// The person's GitHub name and number.
-  Future<({String login, int id})> person() => folder.syncWhenFree(
+  Future<Person> person() => folder.syncWhenFree(
     () => github.ask(
       'GET',
       '/user',

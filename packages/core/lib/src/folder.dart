@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'library.dart';
+import 'merge.dart';
 
 /// What this device last saw on GitHub.
 class Base {
@@ -22,9 +23,15 @@ class Base {
   late final Library library = Library.read(files);
 }
 
+/// Someone on GitHub. The name can change, the number cannot.
+typedef Person = ({String login, int id});
+
 /// The app's data folder: links, base and settings. The app and the `nomnom`
 /// command share it, so every change happens under a lock. See "On the device"
 /// in docs/DATA.md.
+///
+/// Every GitHub account has its own set in here, and only one is in use. Links
+/// saved while nobody is signed in are a set too, until an account takes them.
 class Folder {
   Folder(this.dir, {this.trace});
 
@@ -36,34 +43,31 @@ class Folder {
 
   File _file(String name) => File(p.join(dir.path, name));
 
-  Future<Library> load() => _locked(() async => (await _read()).$1);
+  Future<Library> load() => _locked(() async => _read(_inUse).$1);
 
   /// Reads the newest links, applies [change] and saves the result.
   Future<Library> edit(Library Function(Library now) change) =>
       _locked(() async {
-        final (now, _, inUse) = await _read();
+        final (now, _, inUse) = _read(_inUse);
         final next = change(now);
         if (identical(next, now)) return now;
         trace?.call('save');
         await _writeFiles(Directory(p.join(inUse, 'current')), next.files);
-        await _file('changed').writeAsString('${DateTime.now()}');
+        await _tell();
         return next;
       });
+
+  Future<void> _tell() => _file('changed').writeAsString('${DateTime.now()}');
 
   /// Fires after any program has changed the links. Computers only: a phone has
   /// no second program.
   Stream<void> get changes {
     dir.createSync(recursive: true);
-    return dir.watch().where(
-      (event) =>
-          const {'changed', 'state'}.contains(p.basename(event.path)) ||
-          event is FileSystemMoveEvent &&
-              p.basename(event.destination ?? '') == 'state',
-    );
+    return dir.watch().where((event) => p.basename(event.path) == 'changed');
   }
 
   Future<(Library, Base)> loadWithBase() => _locked(() async {
-    final (current, base, _) = await _read();
+    final (current, base, _) = _read(_inUse);
     return (current, base);
   });
 
@@ -71,10 +75,11 @@ class Folder {
   Future<Library> replace(
     (Library, Base) Function(Library current, Base base) change,
   ) => _locked(() async {
-    final (current, base, inUse) = await _read();
+    final set = _inUse;
+    final (current, base, inUse) = _read(set);
     final (nextCurrent, nextBase) = change(current, base);
     final number = int.parse(p.basename(inUse)) + 1;
-    final next = Directory(p.join(dir.path, '$number'));
+    final next = Directory(p.join(set.path, '$number'));
     if (next.existsSync()) {
       await patiently(() => next.deleteSync(recursive: true));
     }
@@ -91,9 +96,10 @@ class Folder {
       ),
     );
     trace?.call('replace: switch');
-    await _write(_file('state'), utf8.encode('$number'));
+    await _write(File(p.join(set.path, 'state')), utf8.encode('$number'));
+    await _tell();
     trace?.call('replace: tidy');
-    for (final old in dir.listSync().whereType<Directory>()) {
+    for (final old in set.listSync().whereType<Directory>()) {
       final n = int.tryParse(p.basename(old.path));
       if (n == null || n == number) continue;
       try {
@@ -105,23 +111,198 @@ class Folder {
     return nextCurrent;
   });
 
-  /// Settings that are fine to keep in a plain file. Never tokens.
-  Future<Map<String, dynamic>> settings() => _locked(_readSettings);
+  /// Settings that are fine to keep in a plain file. Never tokens. The ones in
+  /// [_ofAccount] are kept with the links of the account in use.
+  Future<Map<String, dynamic>> settings() =>
+      _locked(() async => {..._settingsIn(dir), ..._settingsIn(_inUse)});
+
+  static const _ofAccount = {'login', 'repo', 'branch', 'untitled'};
 
   Future<void> changeSettings(void Function(Map<String, dynamic> now) change) =>
       _locked(() async {
-        final now = await _readSettings();
+        final set = _inUse;
+        final device = _settingsIn(dir), mine = _settingsIn(set);
+        final now = {...device, ...mine};
         change(now);
-        await _write(_file('settings.json'), utf8.encode(jsonEncode(now)));
+        await _writeSettings(set, mine, _part(now, ofAccount: true));
+        await _writeSettings(dir, device, _part(now, ofAccount: false));
       });
 
-  Future<Map<String, dynamic>> _readSettings() async {
-    final file = _file('settings.json');
+  static Map<String, dynamic> _part(
+    Map<String, dynamic> settings, {
+    required bool ofAccount,
+  }) => {
+    for (final MapEntry(:key, :value) in settings.entries)
+      if (_ofAccount.contains(key) == ofAccount) key: value,
+  };
+
+  static Map<String, dynamic> _settingsIn(Directory place) {
+    final file = File(p.join(place.path, 'settings.json'));
     if (!file.existsSync()) return {};
     try {
       return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
     } catch (_) {
       return {}; // Losing a preference is better than not starting.
+    }
+  }
+
+  Future<void> _writeSettings(
+    Directory place,
+    Map<String, dynamic> before,
+    Map<String, dynamic> now,
+  ) async {
+    final text = jsonEncode(now);
+    if (text == jsonEncode(before)) return;
+    place.createSync(recursive: true);
+    await _write(File(p.join(place.path, 'settings.json')), utf8.encode(text));
+  }
+
+  // Accounts
+
+  static const _nobody = 'none';
+
+  Directory _set(String account) =>
+      Directory(p.join(dir.path, 'accounts', account));
+
+  /// The links, base and settings of the account in use.
+  Directory get _inUse => _set(_accountIn(_settingsIn(dir)));
+
+  static String _accountIn(Map<String, dynamic> device) =>
+      switch (device['account']) {
+        final String account when _isAccount.hasMatch(account) => account,
+        _ => _nobody,
+      };
+
+  static final _isAccount = RegExp(r'^(\d+|@[\w-]+)$');
+
+  /// What a sign-in by [who] would find here: the repo this account used, and
+  /// whether there are links that would be added to the repo it uses next.
+  Future<({String? repo, bool adds, bool loose})> known(Person who) =>
+      _locked(() async {
+        bool some(Directory set) => _read(set).$1.links.isNotEmpty;
+        final own = [
+          _set('${who.id}'),
+          _set(_byName(who.login)),
+        ].where((set) => set.existsSync()).firstOrNull;
+        final loose = some(_set(_nobody));
+        return (
+          repo: own == null ? null : _settingsIn(own)['repo'] as String?,
+          adds: loose || own != null && some(own),
+          loose: loose,
+        );
+      });
+
+  /// Switches to the links of [who], which are kept in [repo]. Links saved while
+  /// nobody was signed in come along. Those of other accounts stay where they
+  /// are, with what has not been synced yet.
+  ///
+  /// Waits for a sync that is under way, so that one never sees two accounts.
+  Future<void> use(
+    Person who, {
+    required String repo,
+    required String branch,
+  }) => syncWhenFree(
+    () => _locked(() async {
+      final account = '${who.id}', set = _set(account);
+      await _join(_set(_byName(who.login)), account);
+      await _join(_set(_nobody), account);
+      final mine = _settingsIn(set);
+      await _writeSettings(set, mine, {
+        ...mine,
+        'login': who.login,
+        'repo': repo,
+        'branch': branch,
+      });
+      trace?.call('use: switch');
+      final device = _settingsIn(dir);
+      await _writeSettings(dir, device, {...device, 'account': account});
+    }),
+  );
+
+  /// Puts the links of the account in use away, until that account is back.
+  Future<void> leave() => syncWhenFree(
+    () => _locked(() async {
+      final device = _settingsIn(dir);
+      await _writeSettings(dir, device, {...device}..remove('account'));
+    }),
+  );
+
+  /// Moves a whole set to [account]. Being cut off halfway loses nothing, and
+  /// leaves nothing behind that another account could get: the first step is a
+  /// single rename, and after that the links belong to [account].
+  Future<void> _join(Directory from, String account) async {
+    final to = _set(account);
+    final waiting = Directory(p.join(to.path, 'joining'));
+    if (waiting.existsSync()) await _addTo(to, waiting); // cut off last time
+    if (!from.existsSync()) return;
+    trace?.call('join: move');
+    if (!to.existsSync()) return patiently(() => from.renameSync(to.path));
+    await patiently(() => from.renameSync(waiting.path));
+    await _addTo(to, waiting);
+  }
+
+  Future<void> _addTo(Directory to, Directory from) async {
+    trace?.call('join: add');
+    final (now, _, inUse) = _read(to);
+    // The same as when two devices meet for the first time.
+    final all = merge(base: Library(), current: now, remote: _read(from).$1);
+    await _writeFiles(Directory(p.join(inUse, 'current')), all.files);
+    final mine = _settingsIn(to), more = _settingsIn(from);
+    await _writeSettings(to, mine, {
+      ...more,
+      ...mine,
+      if ((more['untitled'], mine['untitled']) case (
+        final Map<String, dynamic> a,
+        final Map<String, dynamic> b,
+      ))
+        'untitled': {...a, ...b},
+    });
+    trace?.call('join: tidy');
+    await patiently(() => from.deleteSync(recursive: true));
+  }
+
+  /// For links from before accounts had their own. Only the repo was known then,
+  /// so they go by the name of its owner until that person signs in again.
+  static String _byName(String login) => '@${login.toLowerCase()}';
+
+  static final _upToDate = <String>{};
+  static final _beforeAccounts = RegExp(r'^(\d+|state)$');
+
+  /// Until December 29, 2026 there was one set of links, right in [dir].
+  Future<void> _upgrade() async {
+    if (!_upToDate.add(dir.path)) return;
+    try {
+      final device = _settingsIn(dir);
+      final mine = _part(device, ofAccount: true);
+      final old = [
+        for (final one in dir.listSync())
+          if (_beforeAccounts.hasMatch(p.basename(one.path))) one,
+      ];
+      final moving = _set('moving');
+      if (old.isEmpty && mine.isEmpty && !moving.existsSync()) return;
+      moving.createSync(recursive: true);
+      for (final one in old) {
+        trace?.call('upgrade: move');
+        final to = p.join(moving.path, p.basename(one.path));
+        await patiently(() => one.renameSync(to));
+      }
+      final owner = (mine['repo'] as String?)?.split('/').first;
+      // Without a repo: nobody had signed in, or a window of the old version was
+      // still open after the upgrade and wrote some more.
+      final account = owner == null ? _accountIn(device) : _byName(owner);
+      await _writeSettings(moving, _settingsIn(moving), {
+        ...mine,
+        'login': ?owner,
+      });
+      await _join(moving, account);
+      trace?.call('upgrade: switch');
+      await _writeSettings(dir, device, {
+        ..._part(device, ofAccount: false),
+        if (owner != null) 'account': account,
+      });
+    } catch (_) {
+      _upToDate.remove(dir.path); // the next one carries on
+      rethrow;
     }
   }
 
@@ -135,7 +316,10 @@ class Folder {
       (await _lock('sync.lock', body, wait: true)) as T;
 
   Future<T> _locked<T>(Future<T> Function() body) async =>
-      (await _lock('files.lock', body, wait: true)) as T;
+      (await _lock('files.lock', () async {
+        await _upgrade();
+        return await body();
+      }, wait: true)) as T;
 
   static final _private = <String>{};
 
@@ -192,10 +376,10 @@ class Folder {
     }
   }
 
-  Future<(Library, Base, String)> _read() async {
-    final state = _file('state');
+  (Library, Base, String) _read(Directory set) {
+    final state = File(p.join(set.path, 'state'));
     final number = state.existsSync() ? state.readAsStringSync().trim() : '0';
-    final inUse = p.join(dir.path, number);
+    final inUse = p.join(set.path, number);
     final current = Library.read(_readFiles(p.join(inUse, 'current')));
     final info = File(p.join(inUse, 'base.json'));
     final json = info.existsSync()
