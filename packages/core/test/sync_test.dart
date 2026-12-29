@@ -143,6 +143,55 @@ void main() {
     expect(remote.log.first, 'Delete Link 1');
   });
 
+  group('a history this device does not know', () {
+    test('another repo: the links on this device join it', () async {
+      final phone = device('phone');
+      await phone.folder.edit((l) => l.put([link(1), link(2)]));
+      await phone.sync();
+      hub.addBookmarksRepo('second').push(library([link(3)]).files);
+
+      final after = await Syncer(
+        phone.folder,
+        Repo(phone.repo.github, name: 'greg/second'),
+        wait: Duration.zero,
+      ).sync();
+      final all = {
+        for (final n in [1, 2, 3]) link(n).id,
+      };
+      expect(after!.links.keys.toSet(), all);
+      expect(
+        Library.read(hub.repos['greg/second']!.files).links.keys.toSet(),
+        all,
+      );
+      expect(Library.read(remote.files).links, hasLength(2));
+    });
+
+    test('deleted and made again under the same name', () async {
+      final phone = device('phone');
+      await phone.folder.edit((l) => l.put([link(1), link(2)]));
+      await phone.sync();
+      hub.repos.clear();
+      remote = hub.addBookmarksRepo();
+      await phone.sync();
+      expect((await phone.folder.load()).links, hasLength(2));
+      expect(onGitHub(), await onDisk(phone));
+    });
+
+    test('and deletes still travel after that', () async {
+      final phone = device('phone'), laptop = device('laptop');
+      await phone.folder.edit((l) => l.put([link(1), link(2)]));
+      await phone.sync();
+      hub.repos.clear();
+      remote = hub.addBookmarksRepo();
+      await phone.sync();
+      await laptop.sync();
+      await laptop.folder.edit((l) => l.remove(link(1).id));
+      await laptop.sync();
+      await phone.sync();
+      expect((await phone.folder.load()).links.keys, [link(2).id]);
+    });
+  });
+
   test('a newer format is left alone', () async {
     final phone = device('phone');
     await phone.folder.edit((l) => l.put([link(1)]));

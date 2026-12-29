@@ -48,6 +48,15 @@ class Syncer {
       await folder.replace((now, _) => (now, base));
     }
 
+    // Another repo, one made again under the same name, or a rewritten history.
+    // What is missing there was not deleted there, so forget what was seen before.
+    if (base.commit case final seen? when seen != head) {
+      if (!await repo.contains(seen, head: head)) {
+        base = Base();
+        await folder.replace((now, _) => (now, base));
+      }
+    }
+
     if (head == base.commit && _changes(base.files, current).isEmpty) {
       return current;
     }
