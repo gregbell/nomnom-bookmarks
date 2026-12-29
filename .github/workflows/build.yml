@@ -103,6 +103,8 @@ jobs:
       # Flutter and Ruby come from Nix. Xcode cannot, so it comes from the runner.
       - name: Get the toolchain
         run: |
+          # Nix starts its service last, and it can take a moment to answer.
+          for try in $(seq 30); do nix store info --store daemon && break; sleep 1; done
           nix develop --command flutter --version
           xcodebuild -version
       - name: Core library
