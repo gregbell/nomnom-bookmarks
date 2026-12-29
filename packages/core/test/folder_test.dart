@@ -58,6 +58,17 @@ void main() {
     },
   );
 
+  test('nobody else on this computer can look inside', () async {
+    final mine = Folder(Directory('${temp.path}/data'));
+    await mine.load();
+    expect(mine.dir.statSync().mode & 0x1ff, 0x1c0); // rwx------
+    // One that an older version made.
+    final old = Directory('${temp.path}/old')..createSync();
+    Process.runSync('chmod', ['755', old.path]);
+    await Folder(old).load();
+    expect(old.statSync().mode & 0x3f, 0);
+  }, testOn: 'linux');
+
   test('a failed change gives the lock back', () async {
     await expectLater(
       folder.edit((_) => throw StateError('oops')),

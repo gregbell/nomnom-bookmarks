@@ -101,7 +101,7 @@ class Folder {
   /// Settings that are fine to keep in a plain file. Never tokens.
   Future<Map<String, dynamic>> settings() => _locked(_readSettings);
 
-  Future<void> changeSettings(void Function(Map<String, dynamic>) change) =>
+  Future<void> changeSettings(void Function(Map<String, dynamic> now) change) =>
       _locked(() async {
         final now = await _readSettings();
         change(now);
@@ -130,6 +130,20 @@ class Folder {
   Future<T> _locked<T>(Future<T> Function() body) async =>
       (await _lock('files.lock', body, wait: true)) as T;
 
+  static final _private = <String>{};
+
+  /// Keeps other people who use this computer out. On Linux a new folder can be
+  /// read by everyone. Phones, Macs and Windows keep these folders private.
+  void _makePrivate() {
+    if (!Platform.isLinux || !_private.add(dir.path)) return;
+    if (dir.statSync().mode & 0x3f == 0) return;
+    try {
+      Process.runSync('chmod', ['700', dir.path]);
+    } on ProcessException {
+      // No chmod here. Saving links matters more.
+    }
+  }
+
   // The system's lock belongs to a whole program, so callers inside this one
   // queue here first.
   static final _queues = <String, Future<void>>{};
@@ -140,6 +154,7 @@ class Folder {
     required bool wait,
   }) async {
     dir.createSync(recursive: true);
+    _makePrivate();
     final path = p.canonicalize(_file(name).path);
     final ahead = _queues[path];
     if (ahead != null && !wait) return null;
