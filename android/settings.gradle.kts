@@ -24,3 +24,12 @@ plugins {
 }
 
 include(":app")
+
+// Gradle wants to write next to every plugin it builds, and the Flutter that Nix
+// gives us is read-only. This plugin is part of Flutter, so give Gradle a copy.
+// It is only for tests, and Flutter leaves it out of the app that people get.
+findProject(":integration_test")?.let { plugin ->
+    val copy = rootDir.resolve("../build/integration_test_android")
+    plugin.projectDir.copyRecursively(copy, overwrite = true)
+    plugin.projectDir = copy
+}
