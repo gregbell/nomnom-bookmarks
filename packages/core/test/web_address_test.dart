@@ -70,5 +70,16 @@ void main() {
 
   test('host as people read it', () {
     expect(hostOf('https://me:pw@www.Example.com:81/x'), 'example.com');
+    // The host that is shown is the one that opens.
+    for (final (url, host) in [
+      (r'https://evil.example\@google.com/', 'evil.example'),
+      (r'https://evil.example\.google.com/', 'evil.example'),
+      ('https://google.com@evil.example/', 'evil.example'),
+      ('https://google.com%2F@evil.example/', 'evil.example'),
+    ]) {
+      expect(hostOf(url), host);
+      expect(Uri.parse(cleanAddress(url)!).host, host);
+    }
+    expect(cleanAddress(r'https://\evil.example/'), isNull);
   });
 }

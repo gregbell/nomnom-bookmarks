@@ -2,8 +2,9 @@
 /// [Uri], because Uri rewrites parts the user should get back unchanged.
 library;
 
+// Browsers read a backslash as a slash, so the host ends there too.
 final _parts = RegExp(
-  r'^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$',
+  r'^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/?#\\]*)([^?#]*)(\?[^#]*)?(#.*)?$',
   dotAll: true,
 );
 
@@ -24,6 +25,18 @@ String? cleanAddress(String input) {
   if (scheme != 'http' && scheme != 'https') return null;
   if (hostOf(text).isEmpty || Uri.tryParse(text) == null) return null;
   return stripTracking(text);
+}
+
+/// The words after the `?` of a link that another program opened. Empty when they
+/// are not written the way they should be.
+Map<String, String> wordsOf(Uri link) {
+  try {
+    return link.queryParameters;
+  } on FormatException {
+    return const {};
+  } on ArgumentError {
+    return const {};
+  }
 }
 
 /// Finds the first web address in shared text such as "Look at this https://…".
