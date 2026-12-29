@@ -9,8 +9,9 @@
 #include "flutter_window.h"
 #include "utils.h"
 
-// Makes nomnom:// links open this program, for this user only. Done at every start,
-// because there is no installer and the folder can move.
+// Makes nomnom:// links open this program, and lets the NomNom button in browsers find
+// the command next to it. For this user only. Done at every start, because there is no
+// installer and the folder can move.
 static void RegisterLinks() {
   wchar_t path[MAX_PATH];
   DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -26,6 +27,15 @@ static void RegisterLinks() {
   set(L"Software\\Classes\\nomnom", L"URL Protocol", L"");
   set(L"Software\\Classes\\nomnom\\shell\\open\\command", nullptr,
       L"\"" + std::wstring(path) + L"\" \"%1\"");
+
+  std::wstring host(path);
+  host = host.substr(0, host.find_last_of(L'\\') + 1) + L"nomnom-browser.json";
+  for (const wchar_t *browser : {L"Google\\Chrome", L"Chromium", L"Microsoft\\Edge"}) {
+    set((L"Software\\" + std::wstring(browser) +
+         L"\\NativeMessagingHosts\\io.github.gregbell.nomnom")
+            .c_str(),
+        nullptr, host);
+  }
 }
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,

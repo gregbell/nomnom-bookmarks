@@ -17,6 +17,11 @@ const bookmarklet =
     "javascript:location.href='nomnom://save?url='+encodeURIComponent(location.href)"
     "+'&title='+encodeURIComponent(document.title)";
 
+/// How to add the button. The Chrome Web Store, once it is there.
+final buttonPage = Uri.parse(
+  'https://github.com/gregbell/nomnom-bookmarks#the-button-for-chrome',
+);
+
 Future<void> showSettings(BuildContext context) => showNomSheet<void>(
   context,
   name: 'Settings',
@@ -61,14 +66,25 @@ class _Settings extends StatelessWidget {
         if (isComputer)
           SettingsRow(
             title: 'Save from your browser',
-            note: 'Make a bookmark with this as its address, then click it on any page',
-            action: PillButton(
-              'Copy',
-              onTap: () async {
-                await Clipboard.setData(const ClipboardData(text: bookmarklet));
-                nom.say('Address copied');
-                if (context.mounted) Navigator.of(context).pop();
-              },
+            note:
+                'With the NomNom button for Chrome and browsers like it. In any other, '
+                'make a bookmark with our address and click it on a page',
+            below: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                PillButton('Get the button', onTap: () => openPage(buttonPage)),
+                PillButton(
+                  'Copy address',
+                  onTap: () async {
+                    await Clipboard.setData(
+                      const ClipboardData(text: bookmarklet),
+                    );
+                    nom.say('Address copied');
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+                ),
+              ],
             ),
           ),
         if (nom.damagedCount > 0)

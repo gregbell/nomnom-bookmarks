@@ -76,7 +76,10 @@ class Nom extends ChangeNotifier {
       _watching = folder.changes.listen((_) {
         _reload?.cancel();
         _reload = Timer(const Duration(milliseconds: 200), () async {
+          final before = _saved.links;
           await _refresh();
+          // The command or a browser saved something, and may not be able to sync.
+          if (!mapEquals(before, _saved.links)) syncSoon();
         });
       });
     }

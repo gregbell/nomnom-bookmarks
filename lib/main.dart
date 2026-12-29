@@ -39,6 +39,10 @@ Future<void> main() async {
   );
   runApp(NomNomApp(nom: nom, setup: setup, links: links));
   unawaited(findSummaries());
+  if (Platform.isLinux || Platform.isMacOS) {
+    final command = commandBeside(Platform.resolvedExecutable);
+    if (command != null) unawaited(connectBrowsers(command));
+  }
   await nom.start();
 }
 

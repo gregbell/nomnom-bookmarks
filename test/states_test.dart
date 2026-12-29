@@ -358,6 +358,21 @@ void main() {
     nom.dispose();
   });
 
+  test('a link saved by the browser button shows up and is synced', () async {
+    final world = await _World.start();
+    addTearDown(world.stop);
+    final nom = await world.open(null, true);
+    addTearDown(nom.dispose);
+    // The button's command is another program, with the same folder.
+    await Folder(world.folder.dir).save(url: 'https://a.b/', title: 'A');
+    final repo = world.hub.repos.values.single;
+    for (var i = 0; i < 100 && repo.log.first != 'Save A'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(repo.log.first, 'Save A');
+    expect(nom.all.single.title, 'A');
+  });
+
   group('titles to find later', () {
     testWidgets('the share screen adds to the list too', (tester) async {
       final app = await TestApp.start(tester);
@@ -413,7 +428,7 @@ class _World {
     return _World._(hub, folder);
   }
 
-  Future<Nom> open([PageFetcher? fetcher]) async {
+  Future<Nom> open([PageFetcher? fetcher, bool watch = false]) async {
     final store = MemoryStore();
     await store.write(
       const Tokens(access: 'token', refresh: null, until: null).encode(),
@@ -422,6 +437,8 @@ class _World {
       folder: folder,
       fetcher: fetcher ?? FakePages(),
       syncAtStart: false,
+      watchFolder: watch,
+      syncDelay: const Duration(milliseconds: 50),
       account: Account(
         folder: folder,
         store: store,
