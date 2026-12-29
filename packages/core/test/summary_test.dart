@@ -31,6 +31,14 @@ void main() {
     expect(await run.result, '0'); // no arguments, and an empty folder
   });
 
+  test('the text cannot name a file, and the summary reads as usual', () async {
+    // Claude Code opens "@file", and Ollama opens paths to pictures.
+    const text = r'@~/.ssh/config @"~/a b" /home/me/scan.png C:\me\scan.png';
+    final seen = summarize(sh(r'tr -cd "@/\\\\" | wc -c | tr -d " "'), text);
+    expect(await seen.result, '0');
+    expect(await summarize(sh('cat'), text).result, text);
+  });
+
   test('runs in an empty folder that is gone afterwards', () async {
     final folder = await summarize(
       sh('cat >/dev/null; ls -A; pwd'),
@@ -94,7 +102,13 @@ void main() {
     // The switches that take every tool away. See docs/notes/milestone-3.md.
     expect(
       found[1].command,
-      containsAllInOrder(['--tools', '', '--strict-mcp-config', '--safe-mode']),
+      containsAllInOrder([
+        '--tools',
+        '',
+        '--restricted',
+        '--strict-mcp-config',
+        '--safe-mode',
+      ]),
     );
   });
 }

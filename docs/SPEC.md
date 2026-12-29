@@ -52,6 +52,7 @@ Off unless the device can do it. The button is hidden when nothing is available.
 
 - The app extracts readable text, trims it to what the model can take, and passes it on standard input. Never put page text or the URL into a shell string. Start the command with an argument list.
 - Run coding agents with **all tools off**, in an empty temporary folder. A page could contain instructions meant for the agent. Check each command's current help for the right flag, and leave that agent out if it cannot be done.
+- Page text must not be able to name a file on the computer. Some programs open files named in their input, whatever tools they have.
 - Ask for two or three plain sentences. Limit to 60 seconds, with a Cancel button.
 - The result is shown for review, marked as a summary, with Undo. It is never saved automatically.
 - Tell the user, once, that Claude Code sends the page text to its provider. Ollama and the phone models do not.

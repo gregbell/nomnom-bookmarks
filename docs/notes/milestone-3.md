@@ -19,6 +19,8 @@ A page can contain instructions aimed at an AI tool, so a program may only be us
 
 - **Claude Code: yes.** With `--tools ""`, `--strict-mcp-config` and `--safe-mode` the request says `tools: []`.
 - **Ollama: yes.** `ollama run` has no tools. Models that run on Ollama's own servers are skipped, because the app promises that the text stays on the computer.
+
+No tools is not enough. Both programs open files named in the text they are given, before the model sees it: Claude Code opens `@~/notes`, and Ollama opens paths to pictures when the model can see. A page could use that to send a file from the computer away. So NomNom swaps `@`, `/` and `\` for look-alikes on the way in and puts them back in the summary, and Claude Code also runs with `--restricted`. Checked against a local server with claude 2.1.341, December 2026.
 - **Codex: no.** codex-cli 0.177.1 with everything switched off still sends an `exec` tool, and it may read every file on the computer.
 
 ## Old pages in other encodings

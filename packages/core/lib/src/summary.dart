@@ -61,8 +61,10 @@ Future<List<Summarizer>> findSummarizers({
         command: [
           claude,
           '--print',
-          // No built-in tools, no MCP servers, no settings, no history.
+          // No built-in tools, no MCP servers, no settings, no history, and no
+          // files from outside the empty folder.
           '--tools', '',
+          '--restricted',
           '--strict-mcp-config',
           '--safe-mode',
           '--disable-slash-commands',
@@ -156,6 +158,18 @@ class SummaryRun {
   void cancel() => _stop();
 }
 
+/// Look-alikes for the signs that every file name outside the empty folder needs.
+///
+/// Some programs open files that are named in the text they get, before the model
+/// sees it and whatever its tools are: `@~/notes` in Claude Code, and paths to
+/// pictures in Ollama. So page text must not be able to name one.
+const _lookAlikes = {'@': '＠', '/': '∕', r'\': '⧵'};
+
+String _withoutFileNames(String text) => _lookAlikes.entries.fold(
+  text,
+  (text, sign) => text.replaceAll(sign.key, sign.value),
+);
+
 /// Starts [tool] on [text], in an empty folder that is deleted afterwards.
 SummaryRun summarize(
   Summarizer tool,
@@ -182,7 +196,8 @@ SummaryRun summarize(
           .transform(const Utf8Decoder(allowMalformed: true))
           .join();
       final errors = process.stderr.drain<void>();
-      final input = tool.id == 'own' ? '$summaryPrompt\n\n$text' : text;
+      final safe = _withoutFileNames(text);
+      final input = tool.id == 'own' ? '$summaryPrompt\n\n$safe' : safe;
       process.stdin.add(
         utf8.encode(
           input.length > mostLetters ? input.substring(0, mostLetters) : input,
@@ -218,7 +233,11 @@ SummaryRun summarize(
 }
 
 String _tidy(String text) {
-  final plain = text
+  final signs = _lookAlikes.entries.fold(
+    text,
+    (text, sign) => text.replaceAll(sign.value, sign.key),
+  );
+  final plain = signs
       .replaceAll(RegExp(r'\x1b\[[0-9;?]*[A-Za-z]'), '')
       .replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ')
       .trim();
