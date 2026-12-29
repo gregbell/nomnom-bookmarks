@@ -47,7 +47,7 @@ void main() {
     ) async {
       final app = await TestApp.start(tester, setUp: false);
       await tester.runAsync(() async {
-        final using = app.nom.useRepo((
+        final using = app.nom.useRepo(greg, (
           name: 'greg/bookmarks',
           page: '',
           private: true,
@@ -490,7 +490,7 @@ void main() {
   });
 
   group('settings', () {
-    testWidgets('colors, and signing out keeps the links', (tester) async {
+    testWidgets('colors, and signing out puts the links away', (tester) async {
       final app = await TestApp.start(tester, links: someLinks);
       await app.tap(says('Settings'));
       expect(find.textContaining('greg/bookmarks'), findsOneWidget);
@@ -506,9 +506,16 @@ void main() {
       await app.tap(find.text('Sign out').last);
       await app.until(() => app.nom.welcome);
       expect(find.textContaining('Save the good'), findsOneWidget);
-      final here = await tester.runAsync(app.nom.folder.load);
-      expect(here!.links, hasLength(4));
+      expect(app.nom.all, isEmpty);
+      expect(app.nom.look, Look.dark);
       expect(app.remote.links, hasLength(4));
+      // Without a connection, so these can only come from this device.
+      app.hub.fault = (request) =>
+          request.contains('/git/') ? Fault.offline : null;
+      await app.tap(find.text('Continue with GitHub'));
+      await app.signInOnGitHub();
+      expect(app.nom.sync, SyncState.offline);
+      expect(app.nom.all, hasLength(4));
     });
 
     testWidgets('signed out by GitHub: says so, and signs in again', (

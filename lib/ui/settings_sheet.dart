@@ -241,7 +241,8 @@ class _GitHub extends StatelessWidget {
         children: [
           const SizedBox(height: 12),
           Text(
-            'Your links stay on this device and in your repo. They stop syncing until you sign in again.',
+            'Your links are put away until you sign in again. Nothing is lost: they stay in your repo '
+            'and on this device. Another GitHub account gets its own links.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 12),

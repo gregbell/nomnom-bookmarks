@@ -402,8 +402,8 @@ class _SetupStepsState extends State<SetupSteps> {
           setup.found.length == 1
               ? 'Use this repo?'
               : 'Which one has your links?',
-          'Links on this device are added to the one you pick. Everyone who can '
-              'open that repo can see them.',
+          '${setup.adds ? 'Your links on this device are added to the one you pick. ' : ''}'
+              'Everyone who can open that repo can see your links.',
           [
             for (final repo in setup.found)
               _RepoRow(

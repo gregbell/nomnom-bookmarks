@@ -175,26 +175,61 @@ class Nom extends ChangeNotifier {
     await _set('looking_around', true);
   }
 
-  Future<void> useRepo(RepoInfo info) async {
-    _samples = const [];
-    lastSync = null;
-    await _set('branch', info.branch);
-    await _set('repo', info.name);
-    await _set('looking_around', null);
-    _recount();
+  /// Whose links these are. Null when nobody has signed in.
+  String? get login => _settings['login'] as String?;
+
+  /// Shows the links of [who], which are in the repo [info]. Another account has
+  /// links of its own: what was on the screen before stays with whoever it was.
+  Future<void> useRepo(Person who, RepoInfo info) async {
+    final before = login;
+    await folder.use(who, repo: info.name, branch: info.branch);
+    await folder.changeSettings((s) => s.remove('looking_around'));
+    final other = await _reopen();
+    // The browser may have been signed in as somebody else.
+    if (other &&
+        before != null &&
+        before.toLowerCase() != who.login.toLowerCase()) {
+      _toast('Now showing ${who.login}’s links. $before’s are kept for later');
+    }
     await syncNow();
   }
 
-  /// Forgets the sign-in and the repo. The links stay on this device, and join
-  /// whatever is in the next repo.
+  /// Forgets the sign-in, and puts the links away until that account is back.
   Future<void> signOut() async {
-    _syncTimer?.cancel();
     await account.signOut();
-    await _set('repo', null);
-    await _set('branch', null);
+    await folder.leave();
+    await _reopen();
+  }
+
+  /// Goes up when other links are shown. A sync from before then may still end,
+  /// and has nothing to say about these.
+  int _turn = 0;
+
+  /// Reads the settings again and starts over. Returns whether the links are
+  /// those of another account now.
+  Future<bool> _reopen() async {
+    final settings = await folder.settings();
+    // No pause between here and the refresh, or something older could end up on
+    // the screen.
+    final other = settings['account'] != _settings['account'];
+    _settings = settings;
+    _turn++;
+    _syncTimer?.cancel();
+    _again = false;
+    _failures = 0;
+    _samples = const [];
     sync = SyncState.off;
     lastSync = null;
-    notifyListeners();
+    problem = null;
+    if (other) {
+      _saved = Library();
+      picked = {};
+      query = '';
+      hideToast();
+    }
+    _recount();
+    await _refresh();
+    return other;
   }
 
   // Links
@@ -217,7 +252,7 @@ class Nom extends ChangeNotifier {
       repo != null &&
       all.isEmpty &&
       lastSync == null &&
-      (sync == SyncState.off || sync == SyncState.syncing);
+      const {SyncState.off, SyncState.syncing, SyncState.idle}.contains(sync);
 
   int get damagedCount => _saved.damagedCount;
 
@@ -428,12 +463,14 @@ class Nom extends ChangeNotifier {
   Future<void> _findTitles() async {
     if (_finding) return;
     _finding = true;
+    final turn = _turn;
     var found = false;
     try {
       final waiting = _untitledIn(await folder.settings());
       if (waiting.isEmpty) return;
       final links = (await folder.load()).links;
       for (final MapEntry(key: id, value: cutOff) in waiting.entries) {
+        if (turn != _turn) return;
         final link = links[id];
         // A page that takes the app down must not do so at every start.
         if (link != null && link.title == link.host && cutOff < 3) {
@@ -481,22 +518,30 @@ class Nom extends ChangeNotifier {
       _again = true;
       return;
     }
+    final turn = _turn;
     sync = SyncState.syncing;
     problem = null;
     notifyListeners();
     Duration? retry;
     try {
       final links = await _syncRepo();
+      await _refresh();
+      if (turn != _turn) return;
       // Null means the nomnom command is syncing at this moment.
       if (links == null) retry = const Duration(seconds: 3);
       _failures = 0;
-      await _refresh();
       sync = SyncState.idle;
       if (links != null) lastSync = now;
       unawaited(_findTitles());
     } catch (error) {
       // Everything, also what nobody thought of. Left at "syncing", it would never
       // sync again.
+      try {
+        await _refresh();
+      } on Exception {
+        // Keep showing what was there.
+      }
+      if (turn != _turn) return;
       problem = '$error';
       final (state, wait) = switch (error) {
         Offline() => (SyncState.offline, _backOff()),
@@ -512,18 +557,6 @@ class Nom extends ChangeNotifier {
       };
       sync = state;
       retry = wait;
-      try {
-        await _refresh();
-      } on Exception {
-        // Keep showing what was there.
-      }
-    }
-    if (repo == null) {
-      // Signed out in the meantime.
-      sync = SyncState.off;
-      lastSync = null;
-      retry = null;
-      _again = false;
     }
     if (_again) retry ??= syncDelay;
     _again = false;
@@ -534,8 +567,7 @@ class Nom extends ChangeNotifier {
   Future<Library?> _syncRepo() async {
     for (var moved = false; ; moved = true) {
       try {
-        final target = (await chosenRepo(folder, account.github))!;
-        return await Syncer(folder, target).sync();
+        return await syncChosen(account);
       } on GitHubProblem catch (problem) {
         final gone =
             problem is NoAccess ||
@@ -558,9 +590,14 @@ class Nom extends ChangeNotifier {
     if (now.name.split('/').first != before.split('/').first) {
       throw NoAccess(before);
     }
-    await _set('branch', now.branch);
-    await _set('repo', now.name);
-    return true;
+    final names = {'repo': now.name, 'branch': now.branch};
+    var followed = false;
+    await folder.changeSettings((s) {
+      // Another account may be in use by now.
+      if (followed = s['repo'] == before) s.addAll(names);
+    });
+    if (followed && repo == before) _settings.addAll(names);
+    return followed;
   }
 
   Duration _backOff() => Duration(seconds: 15 << (_failures++).clamp(0, 5));

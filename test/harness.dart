@@ -16,6 +16,8 @@ import 'package:nomnom_core/testing/fake_github.dart';
 
 final today = DateTime.now();
 
+const greg = (login: 'greg', id: 719);
+
 Link link(
   String title, {
   String? url,
@@ -121,7 +123,7 @@ class TestApp {
         await store.write(
           const Tokens(access: 'token', refresh: null, until: null).encode(),
         );
-        await folder.changeSettings((s) => s['repo'] = 'greg/bookmarks');
+        await folder.use(greg, repo: 'greg/bookmarks', branch: 'main');
       }
       final fake = FakePages();
       final nom = Nom(

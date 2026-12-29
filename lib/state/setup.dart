@@ -51,6 +51,9 @@ class Setup extends ChangeNotifier {
   int _id = 0;
   List<RepoInfo> found = const [], others = const [];
 
+  /// Whether links on this device will be added to the repo that gets picked.
+  bool adds = false;
+
   Attempt? _attempt;
   Completer<Uri>? _link;
   void Function()? _stop;
@@ -87,10 +90,11 @@ class Setup extends ChangeNotifier {
     login = '';
     _id = 0;
     found = others = const [];
+    adds = false;
     return ++_round;
   }
 
-  /// Forgets the sign-in and the repo. The links stay on this device.
+  /// Forgets the sign-in, and puts the links away until that account is back.
   Future<void> signOut() async {
     try {
       await nom.signOut();
@@ -184,10 +188,13 @@ class Setup extends ChangeNotifier {
         _id = person.id;
       }
       final repos = await _account.repos();
+      final here = await nom.folder.known(_who);
       if (round != _round) return;
       found = repos.bookmarks;
       others = repos.others;
-      if (_sure case final repo?) return await use(repo);
+      adds = here.adds;
+      final repo = _sure(here.repo, addsLoose: here.loose);
+      if (repo != null) return await use(repo);
       _go(
         found.isNotEmpty
             ? SetupStep.choose
@@ -206,17 +213,21 @@ class Setup extends ChangeNotifier {
     }
   }
 
-  /// The repo to use without asking. The links on this device go there, so it has
-  /// to be the one that was used so far, or the only one and this person's own and
-  /// private. Somebody else can give this person access to a repo of theirs.
-  RepoInfo? get _sure {
-    final before = nom.repo;
-    if (before != null) {
-      return found.where((repo) => repo.name == before).firstOrNull;
-    }
-    final repo = found.length == 1 ? found.single : null;
-    final own = repo?.name.toLowerCase().startsWith('${login.toLowerCase()}/');
-    return repo != null && repo.private && own! ? repo : null;
+  Person get _who => (login: login, id: _id);
+
+  /// The repo to use without asking: the one this account used [before] on this
+  /// device, or else the only one. Links that were saved with nobody signed in go
+  /// there too, so for those it has to be this person's own and private. Somebody
+  /// else can give this person access to a repo of theirs.
+  RepoInfo? _sure(String? before, {required bool addsLoose}) {
+    final repo = before != null
+        ? found.where((repo) => repo.name == before).firstOrNull
+        : found.length == 1
+        ? found.single
+        : null;
+    if (repo == null || before != null && !addsLoose) return repo;
+    final own = repo.name.toLowerCase().startsWith('${login.toLowerCase()}/');
+    return repo.private && own ? repo : null;
   }
 
   /// GitHub's page for giving NomNom access.
@@ -252,7 +263,7 @@ class Setup extends ChangeNotifier {
 
   Future<void> use(RepoInfo repo) async {
     _go(SetupStep.done);
-    await nom.useRepo(repo);
+    await nom.useRepo(_who, repo);
   }
 
   Future<void> _work(Future<void> Function() body) async {

@@ -70,7 +70,9 @@ void main() {
       () => find.text('JSON Lines').evaluate().isNotEmpty,
     );
     expect(await SystemStore().read(), contains('access'));
-    final settings = File('${dataFolder().path}/settings.json');
+    final settings = File(
+      '${dataFolder().path}/accounts/${hub.id}/settings.json',
+    );
     expect(
       jsonDecode(settings.readAsStringSync()),
       containsPair('repo', isNotNull),

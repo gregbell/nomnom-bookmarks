@@ -97,6 +97,141 @@ void main() {
       expect(find.textContaining('GitHub account, ada'), findsOneWidget);
     });
 
+    /// Another person at GitHub, with a bookmarks repo of their own.
+    FakeRepo adaComes(TestApp app, {List<Link> links = const []}) {
+      app.hub
+        ..login = 'ada'
+        ..granted.clear();
+      return app.hub.addBookmarksRepo()..push(filesOf(links));
+    }
+
+    void gregComes(TestApp app) => app.hub
+      ..login = 'greg'
+      ..granted.clear()
+      ..granted.add('greg/bookmarks');
+
+    testWidgets('sign out and switch: every account has its own links', (
+      tester,
+    ) async {
+      final app = await TestApp.start(tester, links: someLinks);
+      await app.until(() => app.nom.sync == SyncState.idle);
+      app.hub.fault = (_) => Fault.offline;
+      await tester.runAsync(() async {
+        await app.nom.folder.save(url: 'https://late.example/', title: 'Late');
+        await app.nom.syncNow();
+        app.hub.fault = null;
+        await app.setup.signOut();
+      });
+      await app.settle();
+      expect(app.nom.welcome, isTrue);
+      expect(app.nom.all, isEmpty);
+
+      final theirs = adaComes(app, links: [link('Of Ada')]);
+      final head = theirs.head;
+      await signIn(app);
+      await app.until(() => app.nom.sync == SyncState.idle);
+      expect([for (final l in app.nom.all) l.title], ['Of Ada']);
+      expect(theirs.head, head);
+      await tester.runAsync(app.setup.signOut);
+      await app.settle();
+
+      gregComes(app);
+      await signIn(app);
+      await app.until(() => app.nom.sync == SyncState.idle);
+      expect(app.nom.all, hasLength(5));
+      expect(app.remote.find('https://late.example/'), isNotNull);
+      expect(app.remote.links, hasLength(5));
+    });
+
+    testWidgets('the browser was signed in as somebody else', (tester) async {
+      final app = await TestApp.start(tester, links: someLinks);
+      await app.until(() => app.nom.sync == SyncState.idle);
+      app.hub.live.clear();
+      app.hub.refreshable.clear();
+      await tester.runAsync(() async {
+        await app.nom.folder.save(url: 'https://late.example/', title: 'Late');
+        await app.nom.syncNow();
+      });
+      await app.settle();
+      expect(app.nom.sync, SyncState.signedOut);
+
+      final theirs = adaComes(app)..private = false;
+      final head = theirs.head;
+      await app.tap(find.text('Sign in'));
+      await app.signInOnGitHub();
+      // Nothing changes before a tap, and it does not say that links move.
+      expect(find.text('Use this repo?'), findsOneWidget);
+      expect(find.textContaining('are added to'), findsNothing);
+      expect(app.nom.all, hasLength(5));
+      await app.tap(find.text('ada/bookmarks'));
+      await app.until(() => app.nom.sync == SyncState.idle);
+      expect(app.nom.repo, 'ada/bookmarks');
+      expect(app.nom.all, isEmpty);
+      expect(theirs.head, head);
+      expect(app.remote.links, hasLength(4));
+      expect(
+        find.text('Now showing ada’s links. greg’s are kept for later'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the wrong account, and back before picking a repo', (
+      tester,
+    ) async {
+      final app = await TestApp.start(tester, setUp: false);
+      await app.tap(find.text('Look around first'));
+      await tester.runAsync(
+        () => app.nom.save(
+          url: 'https://mine.example/',
+          title: 'Mine',
+          description: '',
+          from: DescriptionFrom.user,
+          tags: [],
+        ),
+      );
+      app.hub
+        ..login = 'work'
+        ..installed = false;
+      await app.tap(find.text('Set up NomNom'));
+      await app.signInOnGitHub();
+      expect(app.setup.step, SetupStep.install);
+      expect(app.nom.byAddress('https://mine.example/'), isNotNull);
+      app.setup.cancel();
+      await app.settle();
+
+      app.hub
+        ..login = 'greg'
+        ..installed = true
+        ..addBookmarksRepo();
+      await app.tap(find.text('Continue with GitHub'));
+      await app.signInOnGitHub();
+      await app.until(() => app.nom.sync == SyncState.idle);
+      expect(app.nom.repo, 'greg/bookmarks');
+      expect(app.nom.all.single.title, 'Mine');
+      expect(app.remote.links, hasLength(1));
+    });
+
+    testWidgets('links saved while signed out do not go public by themselves', (
+      tester,
+    ) async {
+      final app = await TestApp.start(tester, links: someLinks);
+      await app.until(() => app.nom.sync == SyncState.idle);
+      app.hub.repos['greg/bookmarks']!.private = false;
+      await tester.runAsync(() async {
+        await app.setup.signOut();
+        await app.nom.folder.save(url: 'https://intranet.example/', title: 'A');
+      });
+      await app.settle();
+      await signIn(app);
+      expect(find.text('Use this repo?'), findsOneWidget);
+      expect(find.textContaining('are added to the one'), findsOneWidget);
+      expect(app.remote.links, hasLength(4));
+      await app.tap(find.text('greg/bookmarks'));
+      await app.until(() => app.nom.sync == SyncState.idle);
+      expect(app.nom.all, hasLength(5));
+      expect(app.remote.links, hasLength(5));
+    });
+
     testWidgets('links with a wrong state do not end it', (tester) async {
       final incoming = StreamController<Incoming>();
       final app = await TestApp.start(
@@ -253,7 +388,8 @@ void main() {
       await app.settle();
       expect((app.nom.sync, app.nom.repo), (SyncState.off, null));
       expect(app.nom.lastSync, isNull);
-      expect((await tester.runAsync(app.nom.folder.load))!.links, hasLength(4));
+      expect(app.nom.all, isEmpty);
+      expect(app.remote.links, hasLength(4));
     });
   });
 
@@ -424,7 +560,7 @@ class _World {
     final hub = await FakeGitHub.start();
     hub.addBookmarksRepo();
     final folder = _SlowEnd(Directory.systemTemp.createTempSync('nomnom-app-'));
-    await folder.changeSettings((s) => s['repo'] = 'greg/bookmarks');
+    await folder.use(greg, repo: 'greg/bookmarks', branch: 'main');
     return _World._(hub, folder);
   }
 
