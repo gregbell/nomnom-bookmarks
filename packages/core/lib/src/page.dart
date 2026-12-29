@@ -7,6 +7,11 @@ import 'dart:typed_data';
 import 'package:charset/charset.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
+// The parser takes a tree builder, but the package does not export the class.
+// ignore: implementation_imports
+import 'package:html/src/token.dart';
+// ignore: implementation_imports
+import 'package:html/src/treebuilder.dart';
 
 import 'web_address.dart';
 
@@ -54,7 +59,7 @@ class PageFetcher {
         client,
         Uri.parse(url),
       ).timeout(timeLimit);
-      return await Isolate.run(() => readPage(bytes, type));
+      return await Isolate.run(() => readPage(bytes, type)).timeout(timeLimit);
     } on PageProblem {
       rethrow;
     } on TimeoutException {
@@ -191,7 +196,13 @@ bool _isPublic4(List<int> b) => switch ((b[0], b[1], b[2])) {
 
 /// Reads the title, description and main text out of a page.
 Page readPage(List<int> bytes, [String? charset]) {
-  final document = html.parse(decodeText(bytes, charset));
+  final tree = _SmallTree();
+  try {
+    html.HtmlParser(decodeText(bytes, charset), tree: tree).parse();
+  } on _TooMuch {
+    // The start of the page is still good.
+  }
+  final document = tree.document;
   String? meta(String name) {
     for (final tag in document.getElementsByTagName('meta')) {
       final key = tag.attributes['property'] ?? tag.attributes['name'];
@@ -209,6 +220,32 @@ Page readPage(List<int> bytes, [String? charset]) {
     description: _cut(meta('og:description') ?? meta('description'), 1000),
     text: _mainText(document),
   );
+}
+
+/// A few kilobytes of tags that are never closed can grow into gigabytes, because
+/// HTML says to open them again in every block that follows. Others take minutes.
+/// So stop at a size, and after a time, that no real page needs.
+class _SmallTree extends TreeBuilder {
+  _SmallTree() : super(true);
+
+  static const _mostElements = 60000, _mostDepth = 500;
+  static const _mostTime = Duration(seconds: 3);
+  final _clock = Stopwatch()..start();
+  int _elements = 0;
+
+  @override
+  Element createElement(StartTagToken token) {
+    if (++_elements > _mostElements ||
+        openElements.length > _mostDepth ||
+        _clock.elapsed > _mostTime) {
+      throw const _TooMuch();
+    }
+    return super.createElement(token);
+  }
+}
+
+class _TooMuch implements Exception {
+  const _TooMuch();
 }
 
 String? _orNull(String text) => text.isEmpty ? null : text;

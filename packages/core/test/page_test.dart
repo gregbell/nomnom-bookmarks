@@ -49,6 +49,15 @@ void main() {
       }
     });
 
+    test('a small page that wants gigabytes is read up to a point', () {
+      final open = [for (var i = 0; i < 3000; i++) '<b a$i>'].join();
+      final clock = Stopwatch()..start();
+      for (final bomb in [open + '<p>x' * 6000, '<div>' * 20000]) {
+        expect(readText('<title>Hello</title>$bomb').title, 'Hello');
+      }
+      expect(clock.elapsed, lessThan(const Duration(seconds: 8)));
+    });
+
     test('very long titles are cut', () {
       expect(readText('<title>${'x' * 5000}').title!.length, 300);
     });
