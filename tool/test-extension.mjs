@@ -118,7 +118,10 @@ async function click(url, before) {
   const earlier = await tabs();
   const { targetId } = await send('Target.createTarget', { url });
   tab = await attach(targetId);
-  await until('the page', () => run(tab, 'document.readyState === "complete"'));
+  // A new tab is an empty page at first, and that one is complete too.
+  await until('the page', () =>
+    run(tab, `document.readyState === 'complete' && location.href.startsWith('${url}')`),
+  );
   if (before) await run(tab, before);
   const opened = (await tabs()).find((one) => !earlier.includes(one));
   await send('Extensions.triggerAction', { id, targetId: opened });
