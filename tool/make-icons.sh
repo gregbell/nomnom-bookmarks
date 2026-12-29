@@ -29,8 +29,19 @@ for size in 16 32 64 128 256 512 1024; do
     -extent "${size}x$size" -define png:exclude-chunks=date,time "$mac/app_icon_$size.png"
 done
 
-# The button for Chrome
-for size in 16 32 48 128; do png "$rounded" "extension/icons/$size.png" "$size"; done
+# The button for Chrome. The Web Store wants the big one to be 96 with a clear edge.
+for size in 16 32 48; do png "$rounded" "extension/icons/$size.png" "$size"; done
+png "$rounded" extension/icons/128.png 96
+magick extension/icons/128.png -background none -gravity center -extent 128x128 \
+  -define png:exclude-chunks=date,time extension/icons/128.png
+cp "$rounded" extension/icons/icon.svg
+
+# Its pictures in the Web Store, which wants them without transparency.
+for picture in tile:440 marquee:1400; do
+  name=design/store/${picture%:*}
+  rsvg-convert --width "${picture#*:}" --keep-aspect-ratio "$name.svg" --output "$name.png"
+  magick "$name.png" -alpha off -define png:exclude-chunks=date,time "$name.png"
+done
 
 # Windows: one .ico with every size Explorer asks for.
 tmp=$(mktemp -d)
