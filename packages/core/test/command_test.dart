@@ -107,7 +107,7 @@ void main() {
     test('changing nothing is not an edit', () async {
       final first = await folder.save(url: 'https://a.b/', title: 'A');
       final again = await folder.save(
-        id: first.id,
+        seen: first,
         url: 'https://a.b/',
         title: 'A ',
       );

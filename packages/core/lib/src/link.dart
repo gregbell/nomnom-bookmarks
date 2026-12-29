@@ -165,11 +165,16 @@ DateTime wholeSeconds(DateTime time) => DateTime.fromMillisecondsSinceEpoch(
 );
 
 /// The time for a change made [now]. A later edit has to look later than [last],
-/// even when this device's clock runs behind.
+/// even when this device's clock runs behind. The end of the year 9999 is as late
+/// as it gets, because the file has room for four digits.
 DateTime laterThan(DateTime last, DateTime now) =>
     wholeSeconds(now).isAfter(last)
     ? now
-    : last.add(const Duration(seconds: 1));
+    : last.isBefore(_lastTime)
+    ? last.add(const Duration(seconds: 1))
+    : _lastTime;
+
+final _lastTime = DateTime.utc(9999, 12, 31, 23, 59, 59);
 
 /// `2026-12-27T18:04:11Z`
 String stamp(DateTime time) =>

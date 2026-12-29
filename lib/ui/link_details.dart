@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nomnom_core/core.dart';
 
 import '../state/nom.dart';
-import '../state/samples.dart';
 import '../theme/theme.dart';
 import 'icons.dart';
 import 'open.dart';
@@ -47,7 +46,7 @@ class _LinkSheet extends StatelessWidget {
           const SizedBox(height: 4),
           SelectableText(link.description, style: text.bodyLarge),
         ],
-        if (isSample(link)) const _SampleNote(),
+        if (nom.isSample(link)) const _SampleNote(),
         const SizedBox(height: 18),
         if (link.tags.isNotEmpty) ...[
           Wrap(
@@ -226,7 +225,7 @@ class LinkPanel extends StatelessWidget {
                           .copyWith(color: ink),
                     ),
                   ],
-                  if (isSample(link)) _SampleNote(color: ink),
+                  if (nom.isSample(link)) _SampleNote(color: ink),
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 8,

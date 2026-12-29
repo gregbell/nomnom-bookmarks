@@ -96,6 +96,7 @@ Future<int> _save(Folder folder, ArgResults options) async {
     return 0;
   }
   var link = await folder.save(
+    seen: was,
     url: was?.url ?? url,
     title: title ?? was?.title ?? '',
     description: description ?? was?.description ?? '',

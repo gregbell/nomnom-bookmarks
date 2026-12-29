@@ -102,4 +102,11 @@ void main() {
     expect(newId(example).substring(0, 10), '01maw7m6z0');
     expect(newId(at(0)), isNot(early));
   });
+
+  test('a link from the last second of 9999 can still be edited', () {
+    final end = DateTime.utc(9999, 12, 31, 23, 59, 59);
+    expect(laterThan(end, at(0)), end);
+    final edited = link(1).copyWith(updated: laterThan(end, at(0)));
+    expect(Link.parse(edited.toLine()), edited);
+  });
 }

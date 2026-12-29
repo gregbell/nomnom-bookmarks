@@ -5,7 +5,7 @@ import 'package:nomnom_core/core.dart';
 List<Link> sampleLinks(DateTime now) => [
   for (final (i, (days, title, url, description, tags)) in _samples.indexed)
     Link(
-      id: '$_mark$i',
+      id: 'sample-$i',
       url: url,
       title: title,
       description: description,
@@ -13,9 +13,6 @@ List<Link> sampleLinks(DateTime now) => [
       added: now.subtract(Duration(days: days, minutes: i)),
     ),
 ];
-
-const _mark = 'sample-';
-bool isSample(Link link) => link.id.startsWith(_mark);
 
 const _samples = [
   (

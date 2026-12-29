@@ -94,7 +94,9 @@ class Nom extends ChangeNotifier {
     try {
       final untitled = await inbox?.collect(folder) ?? const [];
       if (untitled.isEmpty) return;
-      await _set('untitled', {..._untitled, ...untitled}.toList());
+      await _changeUntitled(
+        (ids) => ids.addAll({for (final id in untitled) id: 0}),
+      );
     } on FileSystemException {
       // They are still in the inbox. Next time, then.
     }
@@ -172,6 +174,7 @@ class Nom extends ChangeNotifier {
 
   Future<void> useRepo(RepoInfo info) async {
     _samples = const [];
+    lastSync = null;
     await _set('branch', info.branch);
     await _set('repo', info.name);
     await _set('looking_around', null);
@@ -218,6 +221,10 @@ class Nom extends ChangeNotifier {
   Link? byId(String id) =>
       _saved.links[id] ?? _samples.where((l) => l.id == id).firstOrNull;
   Link? byAddress(String url) => _saved.find(url);
+
+  /// One of the links for looking around. Not told by its id: a repo could have
+  /// a link with the same one, and edits to it must be saved.
+  bool isSample(Link link) => _samples.any((l) => l.id == link.id);
 
   Future<void> _show(Library library) async {
     _saved = library;
@@ -266,10 +273,10 @@ class Nom extends ChangeNotifier {
     _refilter();
   }
 
-  /// Saves a link from the sheet. When the page has not been read, its title is
-  /// looked up later.
+  /// Saves a link from the sheet. [seen] is the link as the sheet showed it at
+  /// first. When the page has not been read, its title is looked up later.
   Future<void> save({
-    String? id,
+    Link? seen,
     required String url,
     required String title,
     required String description,
@@ -277,10 +284,10 @@ class Nom extends ChangeNotifier {
     required List<String> tags,
     bool pageRead = true,
   }) async {
-    if (id != null && id.startsWith('sample-')) {
+    if (seen != null && isSample(seen)) {
       _samples = [
         for (final link in _samples)
-          link.id == id
+          link.id == seen.id
               ? link.copyWith(
                   url: url,
                   title: title,
@@ -293,9 +300,9 @@ class Nom extends ChangeNotifier {
       _toast('Changes saved');
       return;
     }
-    final before = _saved.links[id] ?? _saved.find(url);
+    final before = _saved.links[seen?.id] ?? _saved.find(url);
     final link = await folder.save(
-      id: id,
+      seen: seen,
       url: url,
       title: title,
       description: description,
@@ -312,8 +319,7 @@ class Nom extends ChangeNotifier {
       undo: () => _putBack(link.id, before),
     );
     if (!pageRead && link.title == link.host) {
-      final waiting = [..._untitled, link.id];
-      await _set('untitled', waiting);
+      await _changeUntitled((ids) => ids[link.id] = 0);
       unawaited(_findTitles());
     }
     syncSoon();
@@ -347,9 +353,7 @@ class Nom extends ChangeNotifier {
         return links.put([
           now == null
               ? before
-              : before.copyWith(
-                  updated: now.updated.add(const Duration(seconds: 1)),
-                ),
+              : before.copyWith(updated: laterThan(now.updated, now.updated)),
         ]);
       }),
     );
@@ -384,8 +388,26 @@ class Nom extends ChangeNotifier {
 
   // Titles for links saved without a connection
 
-  List<String> get _untitled =>
-      (_settings['untitled'] as List? ?? const []).cast<String>();
+  /// Their ids, and how often reading the page was started and never ended.
+  /// The Android share screen adds to the same list from its own process, so
+  /// always work with what is on disk.
+  static Map<String, int> _untitledIn(Map<String, dynamic> settings) =>
+      switch (settings['untitled']) {
+        final List<dynamic> ids => {for (final id in ids) '$id': 0},
+        final Map<String, dynamic> ids => {
+          for (final MapEntry(:key, :value) in ids.entries)
+            key: value is int ? value : 0,
+        },
+        _ => {},
+      };
+
+  Future<void> _changeUntitled(void Function(Map<String, int> ids) change) =>
+      folder.changeSettings((settings) {
+        final ids = _untitledIn(settings);
+        change(ids);
+        settings['untitled'] = ids;
+      });
+
   bool _finding = false;
 
   Future<void> _findTitles() async {
@@ -393,18 +415,26 @@ class Nom extends ChangeNotifier {
     _finding = true;
     var found = false;
     try {
-      for (final id in _untitled) {
-        final link = _saved.links[id];
-        if (link != null && link.title == link.host) {
+      final waiting = _untitledIn(await folder.settings());
+      if (waiting.isEmpty) return;
+      final links = (await folder.load()).links;
+      for (final MapEntry(key: id, value: cutOff) in waiting.entries) {
+        final link = links[id];
+        // A page that takes the app down must not do so at every start.
+        if (link != null && link.title == link.host && cutOff < 3) {
+          await _changeUntitled((ids) => ids[id] = cutOff + 1);
           try {
             await _show(await folder.fillIn(id, await fetcher.fetch(link.url)));
             found = true;
           } on PageProblem {
             // Try again for a week: the device may have been offline.
-            if (now.difference(link.added).inDays < 7) continue;
+            if (now.difference(link.added).inDays < 7) {
+              await _changeUntitled((ids) => ids[id] = cutOff);
+              continue;
+            }
           }
         }
-        await _set('untitled', [..._untitled]..remove(id));
+        await _changeUntitled((ids) => ids.remove(id));
       }
     } finally {
       _finding = false;
@@ -440,8 +470,7 @@ class Nom extends ChangeNotifier {
     notifyListeners();
     Duration? retry;
     try {
-      final target = (await chosenRepo(folder, account.github))!;
-      final links = await Syncer(folder, target).sync();
+      final links = await _syncRepo();
       // Null means the nomnom command is syncing at this moment.
       if (links == null) retry = const Duration(seconds: 3);
       _failures = 0;
@@ -449,7 +478,9 @@ class Nom extends ChangeNotifier {
       sync = SyncState.idle;
       if (links != null) lastSync = now;
       unawaited(_findTitles());
-    } on Exception catch (error) {
+    } catch (error) {
+      // Everything, also what nobody thought of. Left at "syncing", it would never
+      // sync again.
       problem = '$error';
       final (state, wait) = switch (error) {
         Offline() => (SyncState.offline, _backOff()),
@@ -465,12 +496,55 @@ class Nom extends ChangeNotifier {
       };
       sync = state;
       retry = wait;
-      await _show(await folder.load());
+      try {
+        await _show(await folder.load());
+      } on Exception {
+        // Keep showing what was there.
+      }
+    }
+    if (repo == null) {
+      // Signed out in the meantime.
+      sync = SyncState.off;
+      lastSync = null;
+      retry = null;
+      _again = false;
     }
     if (_again) retry ??= syncDelay;
     _again = false;
     if (retry != null) _syncIn(retry);
     notifyListeners();
+  }
+
+  Future<Library?> _syncRepo() async {
+    for (var moved = false; ; moved = true) {
+      try {
+        final target = (await chosenRepo(folder, account.github))!;
+        return await Syncer(folder, target).sync();
+      } on GitHubProblem catch (problem) {
+        final gone =
+            problem is NoAccess ||
+            problem is GitHubTrouble && problem.status ~/ 100 == 3;
+        if (moved || !gone || !await _follow()) rethrow;
+      }
+    }
+  }
+
+  /// Goes along when the repo or its branch got another name on GitHub. Not when
+  /// it went to another owner: whose repo it is has to be the person's choice.
+  Future<bool> _follow() async {
+    final before = repo;
+    if (before == null) return false;
+    final now = await account.find(before);
+    if (repo != before) return false; // signed out in the meantime
+    if (now.name == before && now.branch == (_settings['branch'] ?? 'main')) {
+      return false;
+    }
+    if (now.name.split('/').first != before.split('/').first) {
+      throw NoAccess(before);
+    }
+    await _set('branch', now.branch);
+    await _set('repo', now.name);
+    return true;
   }
 
   Duration _backOff() => Duration(seconds: 15 << (_failures++).clamp(0, 5));

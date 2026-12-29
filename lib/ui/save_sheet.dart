@@ -47,6 +47,13 @@ Future<String?> _clipboardAddress() async {
   }
 }
 
+final _open = <_SaveSheetState>{};
+
+/// Whether [route] is a save sheet with something in it that someone typed.
+bool holdsWork(Route<void> route) => _open.any(
+  (sheet) => sheet._touched && identical(ModalRoute.of(sheet.context), route),
+);
+
 enum _Reading { no, busy, done, failed }
 
 class _SaveSheet extends StatefulWidget {
@@ -79,7 +86,8 @@ class _SaveSheetState extends State<_SaveSheet> {
   ({String text, DescriptionFrom from})? _before;
   SummaryRun? _run;
   String? _sumProblem, _by;
-  bool _saving = false,
+  bool _touched = false,
+      _saving = false,
       _notSaved = false,
       _editingAddress = false,
       _badAddress = false;
@@ -87,12 +95,14 @@ class _SaveSheetState extends State<_SaveSheet> {
   @override
   void initState() {
     super.initState();
+    _open.add(this);
     if (_url != null && _link == null) _read();
     if (_url == null) _editingAddress = true;
   }
 
   @override
   void dispose() {
+    _open.remove(this);
     _round++;
     _run?.cancel();
     for (final c in [_title, _description, _address, _tag]) {
@@ -150,6 +160,7 @@ class _SaveSheetState extends State<_SaveSheet> {
 
   void _addTags(String text) {
     setState(() {
+      _touched = true;
       _tags = [
         ..._tags,
         ...cleanTags([text]).where((t) => !_tags.contains(t)),
@@ -194,6 +205,7 @@ class _SaveSheetState extends State<_SaveSheet> {
         _description.text = text;
         _from = DescriptionFrom.summary;
         _by = summary.name;
+        _touched = true;
       });
       announce(context, 'Summary ready');
     } on PageProblem {
@@ -268,7 +280,7 @@ class _SaveSheetState extends State<_SaveSheet> {
     final navigator = Navigator.of(context);
     try {
       await nom.save(
-        id: _link?.id,
+        seen: _link,
         url: _url!,
         title: _title.text,
         description: _description.text,
@@ -346,6 +358,7 @@ class _SaveSheetState extends State<_SaveSheet> {
                         focus: _titleFocus,
                         label: 'Title',
                         hint: host,
+                        onChanged: (_) => _touched = true,
                         room: const EdgeInsets.only(top: 14, bottom: 4),
                         maxLines: 3,
                         action: TextInputAction.next,
@@ -394,6 +407,7 @@ class _SaveSheetState extends State<_SaveSheet> {
                     maxLines: 7,
                     keyboard: TextInputType.multiline,
                     onChanged: (_) => setState(() {
+                      _touched = true;
                       _from = DescriptionFrom.user;
                       _before = null;
                     }),
@@ -413,7 +427,10 @@ class _SaveSheetState extends State<_SaveSheet> {
                   tag,
                   remove: true,
                   label: 'Remove $tag',
-                  onTap: () => setState(() => _tags = [..._tags]..remove(tag)),
+                  onTap: () => setState(() {
+                    _touched = true;
+                    _tags = [..._tags]..remove(tag);
+                  }),
                 ),
               Container(
                 constraints: const BoxConstraints(
@@ -431,7 +448,10 @@ class _SaveSheetState extends State<_SaveSheet> {
                     // Backspace in the empty field takes the last tag off.
                     if (_tag.text.isEmpty && _tags.isNotEmpty)
                       const SingleActivator(LogicalKeyboardKey.backspace): () =>
-                          setState(() => _tags = [..._tags]..removeLast()),
+                          setState(() {
+                            _touched = true;
+                            _tags = [..._tags]..removeLast();
+                          }),
                   },
                   child: BareField(
                     controller: _tag,
@@ -503,7 +523,10 @@ class _SaveSheetState extends State<_SaveSheet> {
               keyboard: TextInputType.url,
               action: TextInputAction.go,
               style: const TextStyle(fontSize: 17),
-              onChanged: (_) => setState(() => _badAddress = false),
+              onChanged: (_) => setState(() {
+                _touched = true;
+                _badAddress = false;
+              }),
               onSubmitted: _useAddress,
             ),
           ),
