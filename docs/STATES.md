@@ -2,10 +2,11 @@
 
 What NomNom can be in the middle of, what moves it on, and what the person sees. Every state has a way out. If you add a state or an arrow, add a row here and a test in `test/states_test.dart`.
 
-Two rules hold everywhere:
+Three rules hold everywhere:
 
 - **Links are on this device in every state.** Nothing here can remove one.
 - **Late answers are ignored.** Each sign-in has a number. An answer that belongs to an older number, because someone cancelled or signed out, changes nothing.
+- **The list shows what is on disk.** A sync and an edit can end in any order, so the app reads the links again after either, instead of showing what one of them returned.
 
 ## Setting up
 

@@ -76,7 +76,7 @@ class Nom extends ChangeNotifier {
       _watching = folder.changes.listen((_) {
         _reload?.cancel();
         _reload = Timer(const Duration(milliseconds: 200), () async {
-          await _show(await folder.load());
+          await _refresh();
         });
       });
     }
@@ -86,7 +86,7 @@ class Nom extends ChangeNotifier {
   /// Back in front. A link may have been saved from another app meanwhile.
   Future<void> resume() async {
     await _emptyInbox();
-    await _show(await folder.load());
+    await _refresh();
     await syncNow();
   }
 
@@ -226,10 +226,22 @@ class Nom extends ChangeNotifier {
   /// a link with the same one, and edits to it must be saved.
   bool isSample(Link link) => _samples.any((l) => l.id == link.id);
 
-  Future<void> _show(Library library) async {
-    _saved = library;
-    _recount();
-    _offerTags();
+  Future<void>? _loading;
+
+  /// Shows what is on disk now. A sync and an edit can end in any order, so what
+  /// either of them returns may already be old: a deleted link would come back.
+  Future<void> _refresh() {
+    late final Future<void> mine;
+    Future<void> load() async {
+      final links = await folder.load();
+      // A newer one is on its way.
+      if (!identical(_loading, mine)) return _loading;
+      _saved = links;
+      _recount();
+      _offerTags();
+    }
+
+    return _loading = mine = load();
   }
 
   void _recount() {
@@ -313,7 +325,7 @@ class Nom extends ChangeNotifier {
       picked = {};
       query = '';
     }
-    await _show(await folder.load());
+    await _refresh();
     _toast(
       before == null ? 'Nom nom. Link saved' : 'Changes saved',
       undo: () => _putBack(link.id, before),
@@ -339,24 +351,24 @@ class Nom extends ChangeNotifier {
       );
       return;
     }
-    await _show(await folder.edit((links) => links.remove(link.id)));
+    await folder.edit((links) => links.remove(link.id));
+    await _refresh();
     _toast('Link deleted', undo: () => _putBack(link.id, link));
     syncSoon();
   }
 
   Future<void> _putBack(String id, Link? before) async {
-    await _show(
-      await folder.edit((links) {
-        if (before == null) return links.remove(id);
-        final now = links.links[id];
-        // Newer than the change it takes back, so it also wins elsewhere.
-        return links.put([
-          now == null
-              ? before
-              : before.copyWith(updated: laterThan(now.updated, now.updated)),
-        ]);
-      }),
-    );
+    await folder.edit((links) {
+      if (before == null) return links.remove(id);
+      final now = links.links[id];
+      // Newer than the change it takes back, so it also wins elsewhere.
+      return links.put([
+        now == null
+            ? before
+            : before.copyWith(updated: laterThan(now.updated, now.updated)),
+      ]);
+    });
+    await _refresh();
     syncSoon();
   }
 
@@ -424,7 +436,8 @@ class Nom extends ChangeNotifier {
         if (link != null && link.title == link.host && cutOff < 3) {
           await _changeUntitled((ids) => ids[id] = cutOff + 1);
           try {
-            await _show(await folder.fillIn(id, await fetcher.fetch(link.url)));
+            await folder.fillIn(id, await fetcher.fetch(link.url));
+            await _refresh();
             found = true;
           } on PageProblem {
             // Try again for a week: the device may have been offline.
@@ -474,7 +487,7 @@ class Nom extends ChangeNotifier {
       // Null means the nomnom command is syncing at this moment.
       if (links == null) retry = const Duration(seconds: 3);
       _failures = 0;
-      await _show(links ?? await folder.load());
+      await _refresh();
       sync = SyncState.idle;
       if (links != null) lastSync = now;
       unawaited(_findTitles());
@@ -497,7 +510,7 @@ class Nom extends ChangeNotifier {
       sync = state;
       retry = wait;
       try {
-        await _show(await folder.load());
+        await _refresh();
       } on Exception {
         // Keep showing what was there.
       }
@@ -558,11 +571,10 @@ class Nom extends ChangeNotifier {
   }
 
   Future<void> addAll(List<Link> links) async {
-    await _show(
-      await folder.edit(
-        (now) => now.put(links.where((l) => now.find(l.url) == null)),
-      ),
+    await folder.edit(
+      (now) => now.put(links.where((l) => now.find(l.url) == null)),
     );
+    await _refresh();
     syncSoon();
   }
 

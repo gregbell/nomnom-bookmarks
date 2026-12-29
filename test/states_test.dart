@@ -338,6 +338,26 @@ void main() {
     });
   });
 
+  test('a delete stays deleted when a sync ends at the same time', () async {
+    final world = await _World.start();
+    addTearDown(world.stop);
+    await world.folder.edit(
+      (l) => l.put([for (var i = 0; i < 12; i++) link('Link $i')]),
+    );
+    final nom = await world.open();
+    await nom.syncNow();
+    for (var i = 0; i < 12; i++) {
+      final link = nom.all.first;
+      final syncing = nom.syncNow();
+      await Future<void>.delayed(Duration(milliseconds: i));
+      await nom.delete(link);
+      await syncing;
+      expect(nom.byId(link.id), isNull, reason: 'after $i ms');
+    }
+    expect(nom.all, isEmpty);
+    nom.dispose();
+  });
+
   group('titles to find later', () {
     testWidgets('the share screen adds to the list too', (tester) async {
       final app = await TestApp.start(tester);
@@ -359,38 +379,14 @@ void main() {
     });
 
     test('a page that takes the app down is given up on', () async {
-      final folder = Folder(Directory.systemTemp.createTempSync('nomnom-app-'));
-      addTearDown(() => folder.dir.deleteSync(recursive: true));
+      final world = await _World.start();
+      addTearDown(world.stop);
+      final folder = world.folder;
       final link = await folder.save(url: 'https://deadly.example/');
-      await folder.changeSettings((s) {
-        s['repo'] = 'greg/bookmarks';
-        s['untitled'] = {link.id: 0};
-      });
-      final hub = await FakeGitHub.start();
-      hub.addBookmarksRepo();
-      addTearDown(hub.stop);
+      await folder.changeSettings((s) => s['untitled'] = {link.id: 0});
       final deadly = _Deadly();
       for (var start = 0; start < 6; start++) {
-        final store = MemoryStore();
-        await store.write(
-          const Tokens(access: 'token', refresh: null, until: null).encode(),
-        );
-        final nom = Nom(
-          folder: folder,
-          fetcher: deadly,
-          syncAtStart: false,
-          account: Account(
-            folder: folder,
-            store: store,
-            signIn: SignIn(
-              clientId: '',
-              clientSecret: '',
-              web: hub.url,
-              api: hub.url,
-            ),
-          ),
-        );
-        await nom.start();
+        final nom = await world.open(deadly);
         await nom.syncNow();
         await Future<void>.delayed(const Duration(milliseconds: 50));
         nom.dispose(); // the app is gone, in the middle of the page
@@ -400,6 +396,62 @@ void main() {
       expect((await folder.load()).links, hasLength(1));
     });
   });
+}
+
+/// The app without its screens.
+class _World {
+  _World._(this.hub, this.folder);
+  final FakeGitHub hub;
+  final Folder folder;
+
+  static Future<_World> start() async {
+    HttpOverrides.global = null;
+    final hub = await FakeGitHub.start();
+    hub.addBookmarksRepo();
+    final folder = _SlowEnd(Directory.systemTemp.createTempSync('nomnom-app-'));
+    await folder.changeSettings((s) => s['repo'] = 'greg/bookmarks');
+    return _World._(hub, folder);
+  }
+
+  Future<Nom> open([PageFetcher? fetcher]) async {
+    final store = MemoryStore();
+    await store.write(
+      const Tokens(access: 'token', refresh: null, until: null).encode(),
+    );
+    final nom = Nom(
+      folder: folder,
+      fetcher: fetcher ?? FakePages(),
+      syncAtStart: false,
+      account: Account(
+        folder: folder,
+        store: store,
+        signIn: SignIn(
+          clientId: '',
+          clientSecret: '',
+          web: hub.url,
+          api: hub.url,
+        ),
+      ),
+    );
+    await nom.start();
+    return nom;
+  }
+
+  Future<void> stop() async {
+    await hub.stop();
+    folder.dir.deleteSync(recursive: true);
+  }
+}
+
+/// Takes a moment to give the sync lock back, like a busy disk.
+class _SlowEnd extends Folder {
+  _SlowEnd(super.dir);
+  @override
+  Future<T?> sync<T>(Future<T> Function() body) async {
+    final result = await super.sync(body);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    return result;
+  }
 }
 
 /// Pages that are never done.
