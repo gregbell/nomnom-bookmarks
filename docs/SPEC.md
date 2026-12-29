@@ -57,6 +57,10 @@ Off unless the device can do it. The button is hidden when nothing is available.
 - The result is shown for review, marked as a summary, with Undo. It is never saved automatically.
 - Tell the user, once, that Claude Code sends the page text to its provider. Ollama and the phone models do not.
 
+## States
+
+What the app can be in the middle of, what moves it on, and what the person sees: `docs/STATES.md`.
+
 ## Left out on purpose
 
 Accounts, servers, following people, comments, page archives, browser history, folders, AI tagging, sharing features. Users who want to share can make their repo public.
