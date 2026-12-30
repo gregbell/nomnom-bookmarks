@@ -40,7 +40,7 @@ Any Apple account can sign an app for its own phone. Apple's limits: the app sto
 
 1. Get `NomNom-iphone.ipa`: the `iphone` download of a Build run on GitHub, or `tool/pack-iphone.sh` on a Mac.
 2. NixOS: `services.usbmuxd.enable = true;`, so the computer can talk to the phone. Plug it in, unlock it and tap Trust. The phone needs a passcode.
-3. `nix run github:nab138/iloader/v2.4.8`, sign in with an Apple account, select the phone, then Import IPA. Look for a newer version first: Apple changes its sign-in now and then, and only a recent iloader keeps up. The one in nixpkgs (2.4.2) is too old.
+3. Get the AppImage of [iloader](https://github.com/nab138/iloader/releases) (NixOS: open it with `appimage-run`), sign in with an Apple account, select the phone, then Import IPA. Look for a newer version first: Apple changes its sign-in now and then, and only a recent iloader keeps up. On December 30, 2026, the one in nixpkgs (2.4.2) was too old, and the Nix recipe of 2.4.8 did not build: it needs a newer Rust than it brings.
 4. On the phone: Settings, General, VPN & Device Management, and trust the account. Then Settings, Privacy & Security, Developer Mode on.
 5. Open NomNom. A build from GitHub without a version tag has no client secret, so it signs in with a code to type at github.com/login/device.
 
