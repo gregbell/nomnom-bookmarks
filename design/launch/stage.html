@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>NomNom launch video</title>
+    <style>
+      @font-face { font-family: Gabarito; src: url(/assets/fonts/Gabarito.ttf); font-weight: 400 900; }
+      @font-face { font-family: Onest; src: url(/assets/fonts/Onest.ttf); font-weight: 100 900; }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { overflow: hidden; background: #24122e; }
+      body { font-family: Onest; color: #24122e; text-rendering: geometricPrecision; -webkit-font-smoothing: antialiased; }
+      #stage { position: relative; overflow: hidden; }
+      #stage div, #stage svg, #stage img { position: absolute; }
+      .scene { inset: 0; }
+      .big { font: 800 100px/1 Gabarito; letter-spacing: -0.02em; white-space: nowrap; }
+      .big span, .text span { display: inline-block; white-space: pre; }
+      .text { white-space: nowrap; line-height: 1.2; }
+      .device { background: #24122e; }
+      .screen { overflow: hidden; background: #fff; }
+      .screen img { left: 0; top: 0; }
+      .mono { font-family: 'Noto Sans Mono'; white-space: pre; }
+      .pill { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script type="module" src="stage.mjs"></script>
+  </body>
+</html>

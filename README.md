@@ -193,7 +193,7 @@ And in the code:
 | `tool/` | Scripts for icons, packing, and tests on real systems |
 | `template-repo/` | What a new bookmarks repo starts with |
 | `docs/pictures/` | Pictures of the real apps, with example links |
-| `design/` | The design they follow, and the pictures for the Chrome Web Store |
+| `design/` | The design they follow, the pictures for the Chrome Web Store, and the launch video (`design/launch/film.sh`) |
 
 ## License
 
