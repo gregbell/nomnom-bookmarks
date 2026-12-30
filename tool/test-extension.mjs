@@ -124,7 +124,15 @@ async function click(url, before) {
   );
   if (before) await run(tab, before);
   const opened = (await tabs()).find((one) => !earlier.includes(one));
-  await send('Extensions.triggerAction', { id, targetId: opened });
+  // Chrome can still be putting the tab in its window.
+  await until('the tab to be in its window', () =>
+    send('Extensions.triggerAction', { id, targetId: opened }).then(
+      () => true,
+      (error) => {
+        if (!error.message.includes('not attached to a browser window')) throw error;
+      },
+    ),
+  );
   const popup = await attach((await until('the popup', async () => (await popups())[0])).targetId);
   await until('an answer', () => run(popup, 'document.querySelector("#link")?.hidden === false || document.querySelector("#note")?.hidden === false'));
   return popup;
