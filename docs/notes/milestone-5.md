@@ -10,7 +10,7 @@ December 28, 2026. Checked in a simulator on GitHub's Mac (`tool/test-iphone.sh`
 | Save, open the app, and the link is there | Works |
 | The link reaches the stand-in GitHub | Works |
 
-**Not checked:** a real iPhone, the real GitHub from an iPhone, sharing from other apps than Safari, and summaries with Apple's model, which a simulator on GitHub does not have.
+**Not checked here:** the real GitHub from an iPhone, sharing from other apps than Safari, and summaries with Apple's model, which a simulator on GitHub does not have.
 
 ## The share sheet
 
@@ -48,4 +48,4 @@ Installing again within or after the 7 days keeps the links and the sign-in, as 
 
 Read in iloader's source (2.4.8, December 29, 2026): it talks to Apple for the sign-in. A server run by its maker (`ani.iloader.app`) supplies the numbers that make the computer look like a Mac; Settings has others to choose from. It adds the account's code to the app's ID and to the name of the shared folder. The app reads the new name from Apple's profile (`sharedGroup` in `store.dart`, and `Draft.swift`). Impactor, which these notes named before, was archived.
 
-**Not checked:** any of this on a real phone.
+On December 30, 2026, Greg installed it this way from NixOS on their own iPhone (iOS 27.2.1, iloader 2.4.8) and it works. Not reported on one by one: sharing from Safari and other apps, summaries with Apple's model, and installing again after 7 days.

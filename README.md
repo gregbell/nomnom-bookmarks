@@ -41,7 +41,7 @@ There is no release yet. Until then, take the newest build:
 | [Mac](#mac) | `mac` | macOS blocks it once. Allow it in System Settings | Tested on a Mac at GitHub |
 | [Windows](#windows) | `windows` | Windows warns once. Choose More info, then Run anyway | Tested on Windows at GitHub |
 | [Android](#android) | `android` | Allow installing from your browser or file manager | Tested in an emulator |
-| [iPhone](#iphone) | `iphone` | Sign it with your own Apple account first | Tested in a simulator |
+| [iPhone](#iphone) | `iphone` | Sign it with your own Apple account first | In use on a real iPhone |
 | [Chrome](#the-button-for-chrome) | `chrome` | Load it by hand. The Chrome Web Store comes later | Tested in Chrome on Linux, Mac and Windows |
 
 Then choose **Continue with GitHub**. These builds show a short code to type on GitHub, and NomNom sets up a private repo for your links or uses one you have. It only gets to see the repos you pick.

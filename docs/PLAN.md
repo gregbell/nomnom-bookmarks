@@ -34,7 +34,7 @@ Phone layout matching the screens, share menu. No summaries (`docs/notes/milesto
 
 Done when: sharing a page from the browser takes two taps, works offline, and syncs later.
 
-## 5. iPhone (built December 28, 2026. Not on a phone yet)
+## 5. iPhone (built December 28, 2026. On a real iPhone since December 30, 2026)
 
 A share sheet that only writes to a shared inbox, the full app, and summaries with Apple's model. Tested in a simulator (`docs/notes/milestone-5.md`). TestFlight needs Greg's paid Apple developer account (US$99 a year).
 
