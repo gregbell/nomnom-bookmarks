@@ -40,7 +40,7 @@ Both callbacks were proven against the real GitHub on December 28, 2026 (`docs/n
 ## First run
 
 1. Sign in, then `GET /user`.
-2. Look for an existing repo: `GET /user/installations`, then `GET /user/installations/{id}/repositories`. A repo with `nomnom.json` at its root is a match. This is what makes a second device quick. If there are several, ask.
+2. Look for an existing repo: `GET /user/installations`, then `GET /user/installations/{id}/repositories`. A repo with `nomnom.json` at its root is a match, unless that file names another app (`"app":"notes"`). Those belong to other NomNom apps: they are not offered, and a sync never writes to one. Bookmarks itself writes no name. This is what makes a second device quick. If there are several, ask.
 3. If there is none, open the install page:
    `https://github.com/apps/APP-SLUG/installations/new/permissions?suggested_target_id=USER_ID`
    Tell the user to choose **Only select repositories**, then their bookmarks repo if they have one. Without `repository_ids[]`, GitHub preselects **all** repositories. For a public repo, look up its id without a token and add `&repository_ids[]=ID`.

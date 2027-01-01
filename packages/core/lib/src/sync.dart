@@ -64,8 +64,9 @@ class Syncer {
       return current;
     }
 
-    final format = await repo.format(head) ?? 1;
-    if (format > newestFormat) throw NewerFormat(format);
+    final marker = await repo.marker(head) ?? const Marker();
+    if (!marker.isBookmarks) throw NoAccess('bookmarks in ${repo.name}');
+    if (marker.format > newestFormat) throw NewerFormat(marker.format);
 
     trace?.call('download');
     final files = head == base.commit

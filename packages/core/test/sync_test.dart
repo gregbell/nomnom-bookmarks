@@ -196,6 +196,20 @@ void main() {
     });
   });
 
+  test('a repo of another NomNom app is never written to', () async {
+    final phone = device('phone');
+    await phone.folder.edit((l) => l.put([link(1)]));
+    remote.push({'nomnom.json': utf8.encode('{"format":1,"app":"notes"}')});
+    final before = remote.head;
+    await expectLater(phone.sync(), throwsA(isA<NoAccess>()));
+    expect(remote.head, before);
+    expect((await phone.folder.load()).links, hasLength(1));
+    // Its own name is fine, should it ever be written there.
+    remote.push({'nomnom.json': utf8.encode('{"format":1,"app":"bookmarks"}')});
+    await phone.sync();
+    expect(Library.read(remote.files).links, hasLength(1));
+  });
+
   group('something between here and GitHub answers instead', () {
     test('a file that is not the file deletes nothing', () async {
       final phone = device('phone'), laptop = device('laptop');

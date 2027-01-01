@@ -212,6 +212,37 @@ Future<Uint8List> _all(Stream<List<int>> stream) async {
   return out.takeBytes();
 }
 
+/// What `nomnom.json` says: how the files are written, and for which app.
+class Marker {
+  const Marker({this.format = 1, this.app});
+
+  /// What cannot be read says nothing, so neither that it is newer nor that it
+  /// belongs to another app.
+  factory Marker.read(List<int> bytes) {
+    try {
+      final json = jsonDecode(utf8.decode(bytes)) as Map;
+      return Marker(
+        format: switch (json['format']) {
+          final int format => format,
+          _ => 1,
+        },
+        app: json['app'],
+      );
+    } on FormatException {
+      return const Marker();
+    } on TypeError {
+      return const Marker();
+    }
+  }
+
+  final int format;
+  final Object? app;
+
+  /// NomNom Bookmarks was the first one and does not write its name. The other
+  /// NomNom apps do.
+  bool get isBookmarks => app == null || app == 'bookmarks';
+}
+
 /// One bookmarks repo.
 class Repo {
   Repo(this.github, {required this.name, this.branch = 'main'});
@@ -282,20 +313,13 @@ class Repo {
     };
   }
 
-  /// The number in `nomnom.json`, or null when that file is not there.
-  Future<int?> format(String commit) async {
+  /// What `nomnom.json` says, or null when that file is not there.
+  Future<Marker?> marker(String commit) async {
     final entry = (await _root(commit))
         .where((e) => e['path'] == 'nomnom.json' && e['type'] == 'blob')
         .firstOrNull;
     if (entry == null) return null;
-    try {
-      final json = jsonDecode(utf8.decode(await blob(entry['sha'] as String)));
-      return (json as Map)['format'] as int;
-    } on GitHubProblem {
-      rethrow;
-    } catch (_) {
-      return 1; // Unreadable, so nothing says it is newer.
-    }
+    return Marker.read(await blob(entry['sha'] as String));
   }
 
   /// A file by the name Git gives its contents, so anything else is noticed.

@@ -124,7 +124,8 @@ class Account {
   );
 
   /// Whether NomNom is installed on this account, and every repo it can open
-  /// that has a `nomnom.json`. [others] are open to it but have none.
+  /// that has bookmarks in it. [others] are open to it but are not set up. A repo
+  /// of another NomNom app is in neither.
   Future<({bool installed, List<RepoInfo> bookmarks, List<RepoInfo> others})>
   repos() => folder.syncWhenFree(() async {
     final installs = await github.ask(
@@ -147,9 +148,10 @@ class Account {
         // A few at a time: someone may have given the app every repo they own.
         for (var i = 0; i < infos.length; i += 8) {
           final some = infos.skip(i).take(8).toList();
-          final has = await Future.wait(some.map((r) => _hasMarker(r.name)));
+          final has = await Future.wait(some.map((r) => _marker(r.name)));
           for (final (j, info) in some.indexed) {
-            (has[j] ? bookmarks : others).add(info);
+            if (has[j] == null) others.add(info);
+            if (has[j]?.isBookmarks ?? false) bookmarks.add(info);
           }
         }
         if (infos.length < 100) break;
@@ -169,14 +171,14 @@ class Account {
     branch: json['default_branch'] as String? ?? 'main',
   );
 
-  Future<bool> _hasMarker(String repo) async {
+  Future<Marker?> _marker(String repo) async {
     final answer = await github.send(
       'GET',
       '/repos/$repo/contents/nomnom.json',
       headers: {'Accept': 'application/vnd.github.raw+json'},
       allow: {403, 404, 409},
     );
-    return answer.status == 200;
+    return answer.status == 200 ? Marker.read(answer.bytes) : null;
   }
 
   /// Looks one repo up. GitHub also knows it by names it had before.
@@ -207,7 +209,7 @@ class Account {
           },
         );
         // GitHub fills the new repo a moment after it answers.
-        for (var i = 0; i < 20 && !await _hasMarker(info.name); i++) {
+        for (var i = 0; i < 20 && await _marker(info.name) == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 500));
         }
         return info;

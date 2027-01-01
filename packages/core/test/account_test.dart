@@ -240,6 +240,34 @@ void main() {
       expect(repos.others, hasLength(2));
     });
 
+    test('leaves the repos of other NomNom apps alone', () async {
+      hub.addRepo('notes').push({
+        'nomnom.json': utf8.encode('{"format":1,"app":"notes"}\n'),
+      });
+      final it = await signedIn();
+      var repos = await it.repos();
+      expect(repos.bookmarks, isEmpty);
+      expect(repos.others, isEmpty, reason: 'nor is it one to set up');
+      hub.addBookmarksRepo();
+      repos = await it.repos();
+      expect(repos.bookmarks.single.name, 'greg/bookmarks');
+    });
+
+    test('being asked to wait does not hide the bookmarks repo', () async {
+      hub.addBookmarksRepo();
+      final it = await signedIn();
+      hub.instead = (request) => request.endsWith('/contents/nomnom.json')
+          ? (
+              status: 403,
+              json: {'message': 'API rate limit exceeded'},
+              headers: {'Retry-After': '30'},
+            )
+          : null;
+      await expectLater(it.repos(), throwsA(isA<TooManyRequests>()));
+      hub.instead = null;
+      expect((await it.repos()).bookmarks, hasLength(1));
+    });
+
     test('knows when the app is not installed yet', () async {
       hub.installed = false;
       expect((await (await signedIn()).repos()).installed, isFalse);
