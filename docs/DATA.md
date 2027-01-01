@@ -63,7 +63,7 @@ The first versions had one set of links, without an account. Those move to `acco
 **Two programs use this folder:** the app and the `nomnom` command. Two operating system file locks keep them from undoing each other's work. The system releases a lock if its program dies.
 
 - **Files lock.** Hold it for every change: take the lock, read the files again, change them, write, let go. Never hold it during a network call, so saving a link never waits for GitHub.
-- **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token. Switching accounts takes it too, and a sync looks up its repo after it has the lock. That way no sync sees the links of one account and the repo of another.
+- **Sync lock.** Hold it for a whole sync, and for anything else that uses the GitHub sign-in, so only one program refreshes the token. Switching accounts takes it too, and a sync looks up its repo after it has the lock. That way no sync sees the links of one account and the repo of another. Whatever a sync starts has the lock already and does not wait for itself.
 
 After each change a program also writes a file called `changed`. The app watches it, so a link saved in a terminal shows up in the open window.
 

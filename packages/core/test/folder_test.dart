@@ -58,6 +58,45 @@ void main() {
     },
   );
 
+  test('inside of a sync it is its turn already', () async {
+    final inner = await folder
+        .sync(
+          () => folder.syncWhenFree(
+            () => folder.syncWhenFree(() async => 'inside'),
+          ),
+        )
+        .timeout(const Duration(seconds: 5));
+    expect(inner, 'inside');
+  });
+
+  test('what a sync leaves behind has to wait like everyone else', () async {
+    final late = Completer<void>(), slow = Completer<void>();
+    late final Future<String> left;
+    await folder.sync(() async {
+      left = late.future.then((_) => folder.syncWhenFree(() async => 'late'));
+    });
+    final order = <String>[];
+    final other = folder.sync(() async {
+      late.complete();
+      await slow.future;
+      order.add('other');
+    });
+    unawaited(left.then(order.add));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    slow.complete();
+    await other;
+    await left;
+    expect(order, ['other', 'late']);
+  });
+
+  test('a change that is on the disk does not say that it failed', () async {
+    // Nothing can be written there now.
+    Directory('${temp.path}/changed').createSync(recursive: true);
+    await folder.edit((l) => l.put([link(1)]));
+    await folder.replace((now, base) => (now.put([link(2)]), base));
+    expect((await Folder(temp).load()).links, hasLength(2));
+  });
+
   test('another program looks at a file for a moment', () async {
     await folder.edit((l) => l.put([link(1)]));
     final set = '${temp.path}/accounts/none';

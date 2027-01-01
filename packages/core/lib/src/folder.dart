@@ -57,7 +57,15 @@ class Folder {
         return next;
       });
 
-  Future<void> _tell() => _file('changed').writeAsString('${DateTime.now()}');
+  /// Lets other programs know. What changed is on the disk by now, so a problem
+  /// here must not look as if it was not.
+  Future<void> _tell() async {
+    try {
+      await _file('changed').writeAsString('${DateTime.now()}');
+    } on FileSystemException {
+      // They see it the next time they look.
+    }
+  }
 
   /// Fires after any program has changed the links. Computers only: a phone has
   /// no second program.
@@ -309,11 +317,27 @@ class Folder {
   /// Runs [body] unless another program is syncing, and then returns null.
   /// Everything that uses the GitHub sign-in goes through here.
   Future<T?> sync<T>(Future<T> Function() body) =>
-      _lock('sync.lock', body, wait: false);
+      _lock('sync.lock', () => _holding(body), wait: false);
 
-  /// Like [sync], but waits its turn.
-  Future<T> syncWhenFree<T>(Future<T> Function() body) async =>
-      (await _lock('sync.lock', body, wait: true)) as T;
+  /// Like [sync], but waits its turn. Inside of a [sync] it is its turn already.
+  Future<T> syncWhenFree<T>(Future<T> Function() body) async {
+    final mine = Zone.current[_syncing] as _Turn?;
+    if (mine != null && !mine.over) return body();
+    return (await _lock('sync.lock', () => _holding(body), wait: true)) as T;
+  }
+
+  /// Marks everything that [body] starts as part of the sync that it is, for as
+  /// long as the lock is held.
+  Future<T> _holding<T>(Future<T> Function() body) async {
+    final turn = _Turn();
+    try {
+      return await runZoned(body, zoneValues: {_syncing: turn});
+    } finally {
+      turn.over = true;
+    }
+  }
+
+  late final _syncing = (Folder, p.canonicalize(dir.path));
 
   Future<T> _locked<T>(Future<T> Function() body) async =>
       (await _lock('files.lock', () async {
@@ -430,6 +454,11 @@ class Folder {
     await temp.writeAsBytes(bytes, flush: true);
     await patiently(() => temp.renameSync(file.path));
   }
+}
+
+/// One time that the sync lock is held.
+class _Turn {
+  bool over = false;
 }
 
 /// Windows refuses to replace or delete a file that another program has open, and
