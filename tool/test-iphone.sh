@@ -37,8 +37,9 @@ if ! $passed; then
   exit 1
 fi
 
-# The link has to reach GitHub too, not only the screen.
+# The link has to reach GitHub too, not only the screen. Each year has its own file.
+links=$(date -u +%Y).jsonl
 curl --silent --fail -H 'authorization: Bearer token' \
-  http://127.0.0.1:47900/repos/you/bookmarks/contents/bookmarks/2026.jsonl >"$out/2026.jsonl" || true
-grep rust-lang.org "$out"/2026.jsonl
+  "http://127.0.0.1:47900/repos/you/bookmarks/contents/bookmarks/$links" >"$out/$links" || true
+grep rust-lang.org "$out/$links"
 echo "Shared from Safari, saved, and synced."
