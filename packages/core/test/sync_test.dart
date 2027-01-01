@@ -196,6 +196,123 @@ void main() {
     });
   });
 
+  group('GitHub answers from a copy that is a moment behind', () {
+    test('a deleted link does not come back', () async {
+      final phone = device('phone');
+      await phone.folder.edit((l) => l.put([link(1), link(2)]));
+      await phone.sync();
+      final before = remote.head;
+      await phone.folder.edit((l) => l.remove(link(1).id));
+      await phone.sync();
+
+      hub.oldHead = before;
+      await phone.sync();
+      expect((await phone.folder.load()).links.keys, [link(2).id]);
+      // Somebody edits before the next sync. What came back would stay for good.
+      await phone.folder.edit(
+        (l) => l.put([
+          for (final one in l.links.values)
+            one.copyWith(title: 'Edited', updated: at(90)),
+        ]),
+      );
+      hub.oldHead = null;
+      await phone.sync();
+      expect((await phone.folder.load()).links.keys, [link(2).id]);
+      expect(onGitHub(), await onDisk(phone));
+    });
+
+    test('a removed tag does not come back', () async {
+      final phone = device('phone');
+      await phone.folder.edit(
+        (l) => l.put([
+          link(1, tags: ['a', 'b']),
+        ]),
+      );
+      await phone.sync();
+      final before = remote.head;
+      await phone.folder.edit(
+        (l) => l.put([
+          link(1, tags: ['b'], updated: 20),
+        ]),
+      );
+      await phone.sync();
+      hub.oldHead = before;
+      await phone.sync();
+      expect((await phone.folder.load()).links[link(1).id]!.tags, ['b']);
+    });
+
+    test('nor one that was deleted after the answer got lost', () async {
+      final phone = device('phone');
+      await phone.folder.edit((l) => l.put([link(1)]));
+      await phone.sync();
+      final before = remote.head;
+      await phone.folder.edit((l) => l.put([link(2)]));
+      hub.fault = (r) => r.startsWith('PATCH') ? Fault.lost : null;
+      await expectLater(phone.sync(), throwsA(isA<Offline>()));
+      hub.fault = null;
+      expect(Library.read(remote.files).links, hasLength(2));
+      await phone.folder.edit((l) => l.remove(link(2).id));
+
+      hub.oldHead = before;
+      await phone.sync();
+      hub.oldHead = null;
+      await phone.sync();
+      expect((await phone.folder.load()).links.keys, [link(1).id]);
+      expect(onGitHub(), await onDisk(phone));
+    });
+
+    test('random edits on three devices all end up the same', () async {
+      var older = 0;
+      for (var seed = 0; seed < 25; seed++) {
+        final random = Random(seed);
+        final devices = [
+          for (final name in ['a', 'b', 'c']) device('behind-$name$seed'),
+        ];
+        final heads = [remote.head!];
+        for (var round = 0; round < 12; round++) {
+          await devices[random.nextInt(3)].folder.edit(
+            (l) => shuffle(l, random, clock: round * 10),
+          );
+          final one = devices[random.nextInt(3)];
+          final (before, base) = await one.folder.loadWithBase();
+          final old = random.nextBool()
+              ? heads[random.nextInt(heads.length)]
+              : null;
+          hub.oldHead = old;
+          if (random.nextInt(4) == 0) {
+            hub.fault = (r) => r.startsWith('PATCH') ? Fault.lost : null;
+          }
+          try {
+            await one.sync();
+          } on GitHubProblem {
+            // The next one carries on.
+          }
+          hub
+            ..oldHead = null
+            ..fault = null;
+          if (heads.last != remote.head) heads.add(remote.head!);
+
+          // An answer that is older than what this device has seen is no news.
+          if (old == null || base.commit == null) continue;
+          if (!remote.isAncestor(old, base.commit)) continue;
+          older++;
+          final after = await one.folder.load();
+          expect(
+            after.links.keys.toSet().difference(before.links.keys.toSet()),
+            isEmpty,
+            reason: 'seed $seed, round $round: came back',
+          );
+        }
+        for (final one in [...devices, ...devices]) {
+          await one.sync();
+        }
+        final all = {for (final one in devices) await onDisk(one)};
+        expect(all, {onGitHub()}, reason: 'seed $seed');
+      }
+      expect(older, greaterThan(20), reason: 'or this tests nothing');
+    });
+  });
+
   test('a repo of another NomNom app is never written to', () async {
     final phone = device('phone');
     await phone.folder.edit((l) => l.put([link(1)]));

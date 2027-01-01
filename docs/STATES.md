@@ -76,6 +76,7 @@ What GitHub can do to the repo in the meantime:
 | Renamed, or its default branch was | NomNom goes along |
 | Given to another owner | noAccess. Whose repo it is has to be the person's choice |
 | Deleted and made again, or its history replaced | This device's links are added to it. What is missing there was not deleted there |
+| The last commits were taken back | They are put forward again, so nothing is lost. To undo something on GitHub, make a new commit |
 
 GitHub's answers are checked before they are believed. A file has to match the hash Git gave it, because a proxy's "blocked" page in its place would look like every link had been deleted.
 

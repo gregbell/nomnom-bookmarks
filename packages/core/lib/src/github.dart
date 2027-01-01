@@ -243,6 +243,18 @@ class Marker {
   bool get isBookmarks => app == null || app == 'bookmarks';
 }
 
+/// What the head of the branch has to do with a commit.
+enum Seen {
+  /// The commit is in its history.
+  inside,
+
+  /// The commit is newer, and was made on top of it.
+  ahead,
+
+  /// The two went different ways, or the repo does not know the commit.
+  apart,
+}
+
 /// One bookmarks repo.
 class Repo {
   Repo(this.github, {required this.name, this.branch = 'main'});
@@ -390,18 +402,21 @@ class Repo {
     return answer.status < 300;
   }
 
-  /// Whether [commit] is part of the history that ends in [head].
-  Future<bool> contains(String commit, {required String head}) async {
-    if (commit == head) return true;
+  /// What [head] has to do with [commit], which this device has seen or made.
+  Future<Seen> seen(String commit, {required String head}) async {
+    if (commit == head) return Seen.inside;
     final answer = await github.send(
       'GET',
       '/repos/$name/compare/$commit...$head?per_page=1',
       allow: {404, 422},
     );
-    if (answer.status >= 300) return false;
+    if (answer.status >= 300) return Seen.apart;
     final dynamic json = answer.json;
-    return understand('a comparison', () => json['status'] as String) ==
-        'ahead';
+    return switch (understand('a comparison', () => json['status'] as String)) {
+      'ahead' || 'identical' => Seen.inside,
+      'behind' => Seen.ahead,
+      _ => Seen.apart,
+    };
   }
 
   static String _escape(String branch) =>

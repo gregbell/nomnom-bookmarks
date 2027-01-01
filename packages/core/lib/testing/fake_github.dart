@@ -167,6 +167,10 @@ class FakeGitHub {
   )?
   instead;
 
+  /// The head that GitHub answers with while this is set: GitHub has many copies,
+  /// and one of them can be a moment behind.
+  String? oldHead;
+
   /// Bytes to send instead of any file, like a proxy that blocks something.
   List<int>? insteadOfFiles;
 
@@ -325,14 +329,15 @@ class FakeGitHub {
       case ('GET', ''):
         return (200, _describe(repo));
       case ('GET', _) when rest == '/git/ref/heads/${repo.branch}':
-        if (repo.head == null) return empty;
-        final etag = '"${repo.head}"';
+        final head = oldHead ?? repo.head;
+        if (head == null) return empty;
+        final etag = '"$head"';
         if (request.headers.value('if-none-match') == etag) return (304, null);
         request.response.headers.set('ETag', etag);
         return (
           200,
           {
-            'object': {'sha': repo.head},
+            'object': {'sha': head},
           },
         );
       case ('PATCH', _) when rest == '/git/refs/heads/${repo.branch}':
@@ -391,6 +396,8 @@ class FakeGitHub {
                 ? 'identical'
                 : repo.isAncestor(old, head)
                 ? 'ahead'
+                : repo.isAncestor(head, old)
+                ? 'behind'
                 : 'diverged',
           },
         );

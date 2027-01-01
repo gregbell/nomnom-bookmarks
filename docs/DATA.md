@@ -76,7 +76,7 @@ The iPhone's share sheet is a separate program and cannot open the app's folder.
 Runs on start, on return to the app, a few seconds after a change, and on pull-to-refresh.
 
 1. Take the sync lock. If another sync has it, stop and try again a few seconds later.
-2. Read the branch head. If it equals the base commit and nothing changed locally, stop. If the base commit is no longer part of the branch's history, forget the base: this is another repo, a repo made again, or a rewritten history. Then nothing counts as deleted, and both sides' links are kept.
+2. Read the branch head. If it equals the base commit and nothing changed locally, stop. If the head is older than the base commit, move the branch forward to the base commit, without force, and go on from there: GitHub answered from a copy that is a moment behind, or somebody took the last commits back. If the two went different ways, forget the base: this is another repo, a repo made again, or a rewritten history. Then nothing counts as deleted, and both sides' links are kept.
 3. Download year files whose blob SHA differs from base. Check each one against its SHA. Anything else in its place, such as a proxy's "blocked" page, would look like every link had been deleted.
 4. Take the files lock. Merge base, current and remote (below). Save the merge as current, and the remote files with their commit SHA as the new base, **together**. Let go of the files lock.
 5. If the merge differs from remote, make one commit with the remote head as parent. Store its SHA as `pushing`, then move the branch **without force**.
@@ -87,7 +87,7 @@ If the app is closed at any point, running sync again must be safe.
 
 **Why the base moves in step 4 and not after the push.** The base is what this device last saw on GitHub. Say a laptop merges in a link from a phone, then loses its connection before pushing. If the base stayed old, that link would look like one the laptop had added. When the phone deletes it, the laptop would add it back.
 
-**Why `pushing` is stored.** GitHub can move the branch and the reply can still get lost. If `pushing` is set when a sync starts, ask GitHub whether the branch contains that commit. If it does, that commit is the base. If not, clear it and carry on.
+**Why `pushing` is stored.** GitHub can move the branch and the reply can still get lost. If `pushing` is set when a sync starts, ask GitHub whether the branch contains that commit. If it does, that commit is the base. If the head is older than that commit, move the branch to it, which does nothing when that was done before, and it is the base. Only when the two went different ways, clear it and carry on. Clearing it too early makes this device take its own links for somebody else's, and one that was deleted since then comes back.
 
 Use GitHub's Git Data endpoints (ref, commit, tree, blob), so one sync is one commit even when it touches several files. Commit messages: `Save JSON Lines`, `Edit JSON Lines`, `Delete JSON Lines`, or `Update 14 links`. Users may also edit by hand or with an agent, so expect changes from outside.
 

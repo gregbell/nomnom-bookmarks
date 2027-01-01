@@ -37,12 +37,21 @@ class Syncer {
   /// Null means someone else pushed in the meantime.
   Future<Library?> _once() async {
     trace?.call('read head');
-    final head = await repo.head();
+    var head = await repo.head();
     var (current, base) = await folder.loadWithBase();
 
     // Last time may have been cut off after GitHub moved the branch.
     if (base.pushing case final pushing?) {
-      if (await repo.contains(pushing, head: head)) {
+      final seen = await repo.seen(pushing, head: head);
+      if (seen == Seen.ahead) {
+        // Cut off before the move, or after it and this answer comes from a copy
+        // that is a moment behind. Nobody can tell, and it does not matter: moving
+        // there does nothing when it was done. Until that is known, `pushing`
+        // stays. Without it, what was deleted here since then would come back.
+        if (!await repo.move(pushing)) return null;
+        head = pushing;
+      }
+      if (seen != Seen.apart) {
         final files = await _download(await repo.yearFiles(pushing), base);
         base = Base(files: files, commit: pushing);
       } else {
@@ -51,12 +60,22 @@ class Syncer {
       await folder.replace((now, _) => (now, base));
     }
 
-    // Another repo, one made again under the same name, or a rewritten history.
-    // What is missing there was not deleted there, so forget what was seen before.
     if (base.commit case final seen? when seen != head) {
-      if (!await repo.contains(seen, head: head)) {
-        base = Base();
-        await folder.replace((now, _) => (now, base));
+      switch (await repo.seen(seen, head: head)) {
+        case Seen.inside:
+          break;
+        case Seen.ahead:
+          // GitHub has many copies, and one of them can be a moment behind. Or
+          // somebody took the last commits back. Either way this device has what
+          // came after, so the branch can move forward to it.
+          if (!await repo.move(seen)) return null;
+          head = seen;
+        case Seen.apart:
+          // Another repo, one made again under the same name, or a rewritten
+          // history. What is missing there was not deleted there, so forget what
+          // was seen before.
+          base = Base();
+          await folder.replace((now, _) => (now, base));
       }
     }
 
