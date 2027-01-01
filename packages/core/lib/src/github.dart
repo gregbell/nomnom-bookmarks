@@ -111,9 +111,11 @@ class GitHub {
       if (answer.status == 401) throw const SignedOut();
     }
     final status = answer.status;
-    if (status < 300 || allow.contains(status)) return answer;
+    if (status < 300) return answer;
+    // Before [allow]: a 403 can also mean "not so fast".
     final wait = _waitUntil(answer);
     if (wait != null) throw TooManyRequests(wait);
+    if (allow.contains(status)) return answer;
     if (status == 403 || status == 404) throw NoAccess(path);
     throw GitHubTrouble(status, '$method $path');
   }
@@ -172,20 +174,35 @@ class GitHub {
     }
   }
 
-  DateTime? _waitUntil(Answer answer) {
-    if (answer.status != 403 && answer.status != 429) return null;
+  /// Until when GitHub wants to be left alone, on this device's clock, or null
+  /// when that is not what it says.
+  static DateTime? _waitUntil(Answer answer) {
+    final (:status, :json, bytes: _, :headers) = answer;
+    if (status != 403 && status != 429) return null;
     final now = DateTime.now();
-    final after = int.tryParse(answer.headers.value('retry-after') ?? '');
+    final after = int.tryParse(headers.value('retry-after') ?? '');
     if (after != null) return now.add(Duration(seconds: after));
-    if (answer.headers.value('x-ratelimit-remaining') == '0') {
-      final reset = int.tryParse(
-        answer.headers.value('x-ratelimit-reset') ?? '',
-      );
-      if (reset != null) {
-        return DateTime.fromMillisecondsSinceEpoch(reset * 1000);
-      }
+    const minute = Duration(minutes: 1);
+    final reset = int.tryParse(headers.value('x-ratelimit-reset') ?? '');
+    if (reset != null && headers.value('x-ratelimit-remaining') == '0') {
+      // By GitHub's clock. This one can be wrong by minutes.
+      final theirs = _dateOf(headers) ?? now;
+      final wait = DateTime.fromMillisecondsSinceEpoch(reset * 1000)
+          .difference(theirs);
+      return now.add(wait > Duration.zero ? wait : minute);
     }
-    return answer.status == 429 ? now.add(const Duration(minutes: 1)) : null;
+    // For too much at once there is not always a header. Then a minute is the
+    // least that GitHub asks for.
+    final isLimit = RegExp('rate[ -]limit').hasMatch(jsonEncode(json));
+    return status == 429 || isLimit ? now.add(minute) : null;
+  }
+
+  static DateTime? _dateOf(HttpHeaders headers) {
+    try {
+      return headers.date;
+    } on FormatException {
+      return null;
+    }
   }
 }
 

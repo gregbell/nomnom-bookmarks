@@ -57,7 +57,7 @@ If the user picked an existing repo without `nomnom.json`, offer to add the star
 ## Calls
 
 - Send `Accept: application/vnd.github+json`, `X-GitHub-Api-Version` and a `User-Agent`.
-- Respect `Retry-After` and rate limit headers. Use conditional requests for the branch head.
+- Respect `Retry-After` and rate limit headers. A `403` can be a rate limit too, sometimes only in its words, so look for that before taking it for missing access. `x-ratelimit-reset` is by GitHub's clock: compare it with the `Date` of the answer, never with this device's clock. Use conditional requests for the branch head.
 - `401`: refresh once, then retry. `403` or `404` on the repo: access was removed, so show "NomNom can't open your bookmarks repo" with a link to fix it. Keep working locally.
 
 ## For early development

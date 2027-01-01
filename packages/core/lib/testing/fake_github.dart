@@ -160,6 +160,13 @@ class FakeGitHub {
   /// When set, every API call gets this status.
   int? alwaysAnswer;
 
+  /// What a request ("GET /repos/…") gets instead of its answer. Null lets it
+  /// through.
+  ({int status, Object? json, Map<String, String> headers})? Function(
+    String request,
+  )?
+  instead;
+
   /// Bytes to send instead of any file, like a proxy that blocks something.
   List<int>? insteadOfFiles;
 
@@ -238,6 +245,10 @@ class FakeGitHub {
     final auth = request.headers.value('authorization') ?? '';
     if (!live.contains(auth.replaceFirst('Bearer ', ''))) {
       return (401, {'message': 'Bad credentials'});
+    }
+    if (instead?.call('${request.method} $path') case final answer?) {
+      answer.headers.forEach(request.response.headers.set);
+      return (answer.status, answer.json);
     }
     final json = body.isEmpty ? null : jsonDecode(body);
     if (path == '/user') return (200, {'login': login, 'id': id});
