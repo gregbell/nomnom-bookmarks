@@ -5,6 +5,17 @@ import 'package:nomnom_core/core.dart';
 import 'package:nomnom_core/testing/fake_github.dart';
 import 'package:test/test.dart';
 
+/// A keychain that is locked for a while: it can be read, but not written to.
+class Stubborn extends MemoryStore {
+  bool refuses = false;
+
+  @override
+  Future<void> write(String value) async {
+    if (refuses) throw const KeyringProblem('locked');
+    await super.write(value);
+  }
+}
+
 void main() {
   late FakeGitHub hub;
   late Directory temp;
@@ -159,6 +170,40 @@ void main() {
     hub.requests.clear();
     await it.person();
     expect(hub.requests, ['POST /login/oauth/access_token', 'GET /user']);
+  });
+
+  group('the keychain refuses a renewed sign-in', () {
+    test('and it is used all the same, and stored later', () async {
+      final store = Stubborn();
+      final it = await signedIn(store);
+      hub.live.clear();
+      store.refuses = true;
+      expect((await it.person()).login, 'greg');
+      // The pair in the keychain is over by now. This one must not use it.
+      expect((await it.person()).login, 'greg');
+      expect(await it.signedIn, isTrue);
+      expect(hub.refreshes, 1);
+
+      store.refuses = false;
+      await it.person();
+      expect((await account(store).person()).login, 'greg');
+      expect(hub.refreshes, 1);
+    });
+
+    test('and a newer sign-in wins over it', () async {
+      final store = Stubborn();
+      final it = await signedIn(store);
+      hub.live.clear();
+      store.refuses = true;
+      await it.person();
+      store.refuses = false;
+      final newer = await signedIn(store);
+      final stored = await store.read();
+      await it.person();
+      expect(await store.read(), stored);
+      await newer.signOut();
+      expect(await it.signedIn, isFalse);
+    });
   });
 
   test('says so when the sign-in is over', () async {

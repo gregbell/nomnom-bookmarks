@@ -49,30 +49,50 @@ class Account {
   final String template;
   late final GitHub github;
 
-  Tokens? _last;
+  Future<bool> get signedIn async => await _tokens() != null;
 
-  Future<bool> get signedIn async => Tokens.decode(await store.read()) != null;
-
-  Future<void> keep(Tokens tokens) => folder.syncWhenFree(() => _keep(tokens));
-
-  Future<void> _keep(Tokens tokens) async {
-    _last = tokens;
+  Future<void> keep(Tokens tokens) => folder.syncWhenFree(() async {
     await store.write(tokens.encode());
-  }
+    _unsaved = null;
+  });
 
   /// Forgets the sign-in on this device. For the links, see [Folder.leave].
   Future<void> signOut() => folder.syncWhenFree(() async {
-    final tokens = Tokens.decode(await store.read());
-    _last = null;
+    final tokens = await _tokens();
     await store.delete();
+    _unsaved = null;
     if (tokens != null) await signIn.end(tokens);
   });
 
-  // Both of these run while the caller holds the sync lock.
+  /// A new pair that the keychain would not take, and the access token of the one
+  /// that is still in there. That one is over, so without this the sign-in would
+  /// be over too.
+  ({String stored, Tokens tokens})? _unsaved;
+
+  /// The sign-in. Read from the keychain every time, because the other program
+  /// may have renewed it.
+  Future<Tokens?> _tokens() async {
+    final stored = Tokens.decode(await store.read());
+    final unsaved = _unsaved;
+    if (unsaved == null || stored?.access != unsaved.stored) return stored;
+    await _store(unsaved.tokens, over: unsaved.stored);
+    return unsaved.tokens;
+  }
+
+  Future<void> _store(Tokens tokens, {required String over}) async {
+    try {
+      await store.write(tokens.encode());
+      _unsaved = null;
+    } on Exception {
+      // It is locked, perhaps. Tried again each time that the tokens are needed.
+      _unsaved = (stored: over, tokens: tokens);
+    }
+  }
+
+  // All of these run while the caller holds the sync lock.
 
   Future<String?> _token() async {
-    // Read it every time: the other program may have renewed it.
-    final tokens = _last = Tokens.decode(await store.read());
+    final tokens = await _tokens();
     if (tokens == null) return null;
     return tokens.stale ? _replace(tokens.access) : tokens.access;
   }
@@ -82,22 +102,15 @@ class Account {
   /// Several requests can be refused at once. Only the first gets a new pair.
   Future<String?> _replace(String refused) async {
     if (!renews) return null;
-    final waiting = _renewing;
-    if (waiting != null) return waiting;
-    if (_last case final now? when now.access != refused) return now.access;
-    try {
-      return await (_renewing = _renew());
-    } finally {
-      _renewing = null;
-    }
+    return _renewing ??= _renew(refused).whenComplete(() => _renewing = null);
   }
 
-  Future<String?> _renew() async {
-    final old = _last;
-    if (old == null) return null;
+  Future<String?> _renew(String refused) async {
+    final old = await _tokens();
+    if (old == null || old.access != refused) return old?.access;
     final tokens = await signIn.renew(old);
     if (tokens == null) return null;
-    await _keep(tokens);
+    await _store(tokens, over: _unsaved?.stored ?? old.access);
     return tokens.access;
   }
 
