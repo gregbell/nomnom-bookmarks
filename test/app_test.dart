@@ -221,6 +221,21 @@ void main() {
       expect(app.remote.links, hasLength(4));
     });
 
+    // Flutter reads the name of a route as an address, and these are not. The
+    // sheet was then open but not on screen, until another one opened.
+    for (final title in ['Show HN: a small tool', '12:30 news', 'Café: menu']) {
+      testWidgets('a link called "$title" opens for editing', (tester) async {
+        final app = await TestApp.start(tester, links: [link(title)]);
+        await app.tap(find.text(title));
+        expect(find.text('Edit').hitTestable(), findsOneWidget);
+        await app.tap(find.text('Edit'));
+        expect(find.text('Edit link').hitTestable(), findsOneWidget);
+        await app.type(field('Title'), 'Renamed');
+        await app.tap(find.text('Save changes'));
+        expect(find.text('Renamed').hitTestable(), findsOneWidget);
+      });
+    }
+
     testWidgets('an address that is saved already opens for editing', (
       tester,
     ) async {

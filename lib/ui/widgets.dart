@@ -613,8 +613,10 @@ class _SheetRoute<T> extends PopupRoute<T> {
     required this.phone,
     required this.builder,
     required this.time,
-  }) : super(settings: RouteSettings(name: name));
+  });
 
+  /// For screen readers only. Not for [RouteSettings]: Flutter reads a name there
+  /// as an address, and fails on a title like "Show HN: a small tool".
   final String name;
   final bool phone;
   final WidgetBuilder builder;
